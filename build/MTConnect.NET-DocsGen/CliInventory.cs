@@ -124,7 +124,7 @@ public static class CliInventory
                 name: "MTConnect.NET-DocsGen",
                 file: docsGenMain,
                 repoRoot: repoRoot,
-                summary: "Walks the repository source tree with Roslyn and emits the auto-generated reference pages under `docs/reference/`."));
+                summary: "Walks the MTConnect.NET source tree with Roslyn and generates these reference pages: HTTP API, environment variables, configuration, and CLI."));
         }
 
         return results
@@ -308,8 +308,27 @@ public static class CliInventory
             if (sb.Length > 0) sb.Append(' ');
             sb.Append(stripped);
         }
-        var text = sb.ToString().Trim();
-        return text.Length > 320 ? text.Substring(0, 317) + "..." : text;
+        return TrimToSentences(sb.ToString().Trim(), 320);
+    }
+
+    // Shortens a summary to at most `max` characters without cutting a
+    // word in half: keeps as many whole sentences as fit, or, when the
+    // first sentence alone is too long, cuts at the last word boundary
+    // and appends "...".
+    internal static string TrimToSentences(string text, int max)
+    {
+        if (text.Length <= max) return text;
+
+        int cut = -1;
+        foreach (Match m in Regex.Matches(text, @"[.!?](?=\s)"))
+        {
+            if (m.Index + 1 > max) break;
+            cut = m.Index + 1;
+        }
+        if (cut > 0) return text.Substring(0, cut);
+
+        var space = text.LastIndexOf(' ', max - 3);
+        return text.Substring(0, space > 0 ? space : max - 3).TrimEnd() + "...";
     }
 
     // ----- DocsGen + SysML-Import -------------------------------------------
