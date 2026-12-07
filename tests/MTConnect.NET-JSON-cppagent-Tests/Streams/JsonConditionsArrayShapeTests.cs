@@ -8,6 +8,7 @@ using MTConnect.Streams.Json;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -19,9 +20,10 @@ namespace MTConnect.Tests.JsonCppagent.Streams
     // of Normal|Warning|Fault|Unavailable; cppagent v2 emits one
     // single-key wrapper object per entry.
     //
-    // Since 7.0 the type shape IS the wire shape: JsonConditions
-    // inherits List<JsonConditionWrapper> and the default S.T.J
-    // serializer handles both directions with no custom converter.
+    // JsonConditions inherits List<JsonConditionWrapper> and is written
+    // as that list. Reading goes through JsonConditionsConverter, which
+    // also accepts the object keyed by level that cppagent 2.8 serves
+    // ({"Normal":[{...}]}).
     // Ordering on the wire follows list insertion order; the
     // observation-taking ctor preserves the historical
     // Fault -> Warning -> Normal -> Unavailable emission order.
@@ -400,33 +402,119 @@ namespace MTConnect.Tests.JsonCppagent.Streams
         }
 
         // ------------------------------------------------------------------
-        // Regression pins for the intentional 7.0 behavioral drops.
-        // These fail loudly if a future refactor accidentally reintroduces
-        // legacy compat behavior that the type shape rewrite was meant to
-        // simplify away.
+        // Object keyed by level, which cppagent 2.8 serves with
+        // jsonVersion 2. Reading it was dropped in 7.0 on the understanding
+        // that it was only the legacy v1 layout, and restored once the
+        // demo Agent (cppagent 2.8.0.4) was seen to serve it. It is read
+        // only; the array of wrappers is still what is written.
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// Regression pin for the intentional drop of legacy MTConnect JSON
-        /// v1 object-keyed READ compat. Pre-7.0 the custom converter
-        /// accepted <c>{"Fault":[...], "Warning":[...]}</c> on the read
-        /// path; after the structural rewrite the default
-        /// <see cref="List{T}"/> deserializer only reads arrays. A future
-        /// change that reintroduces v1 compat via a new
-        /// <see cref="JsonConverter"/> would silently flip this back and
-        /// break wire-shape invariants; this test fails first.
+        /// The object keyed by level, <c>{"Fault":[...], "Warning":[...]}</c>,
+        /// is read with one wrapper per Condition, in document order.
         /// </summary>
         [Test]
-        public void Deserialize_legacy_v1_object_keyed_shape_throws_JsonException()
+        public void Deserialize_reads_the_object_keyed_by_level()
         {
-            const string legacyV1 =
-                "{\"Fault\":[{\"dataItemId\":\"f1\"}]," +
+            const string keyed =
+                "{\"Fault\":[{\"dataItemId\":\"f1\"},{\"dataItemId\":\"f2\"}]," +
                 "\"Warning\":[{\"dataItemId\":\"w1\"}]," +
                 "\"Normal\":[{\"dataItemId\":\"n1\"}]," +
                 "\"Unavailable\":[{\"dataItemId\":\"u1\"}]}";
 
+            var actual = JsonSerializer.Deserialize<JsonConditions>(keyed)!;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual.Select(o => o.Level), Is.EqualTo(new[] { "Fault", "Fault", "Warning", "Normal", "Unavailable" }));
+                Assert.That(actual.Select(o => o.Value.DataItemId), Is.EqualTo(new[] { "f1", "f2", "w1", "n1", "u1" }));
+            });
+        }
+
+        /// <summary>
+        /// A level that holds a single Condition object rather than an
+        /// array is read as that one Condition.
+        /// </summary>
+        [Test]
+        public void Deserialize_reads_a_level_that_holds_a_single_object()
+        {
+            var actual = JsonSerializer.Deserialize<JsonConditions>("{\"Fault\":{\"dataItemId\":\"f1\"}}");
+
+            Assert.That(actual, Has.Count.EqualTo(1));
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual![0].Level, Is.EqualTo("Fault"));
+                Assert.That(actual[0].Value.DataItemId, Is.EqualTo("f1"));
+            });
+        }
+
+        /// <summary>
+        /// An unknown level in the object keyed by level is skipped, as an
+        /// unknown property is in the array of wrappers.
+        /// </summary>
+        [Test]
+        public void Deserialize_skips_an_unknown_level_in_the_object_keyed_by_level()
+        {
+            const string keyed =
+                "{\"Bogus\":[{\"dataItemId\":\"x1\"}]," +
+                "\"Normal\":[{\"dataItemId\":\"n1\"}]}";
+
+            var actual = JsonSerializer.Deserialize<JsonConditions>(keyed);
+
+            Assert.That(actual, Has.Count.EqualTo(1));
+            Assert.That(actual![0].Value.DataItemId, Is.EqualTo("n1"));
+        }
+
+        /// <summary>
+        /// The Conditions read from the object keyed by level become
+        /// Observations at the level of their key.
+        /// </summary>
+        [Test]
+        public void Deserialize_object_keyed_by_level_gives_observations_at_each_level()
+        {
+            const string keyed =
+                "{\"Normal\":[{\"dataItemId\":\"n1\",\"type\":\"SYSTEM\",\"value\":\"\"}]," +
+                "\"Fault\":[{\"dataItemId\":\"f1\",\"type\":\"TEMPERATURE\",\"nativeCode\":\"E42\",\"qualifier\":\"HIGH\",\"value\":\"Too hot\"}]}";
+
+            var actual = JsonSerializer.Deserialize<JsonConditions>(keyed)!.Observations.Cast<IConditionObservation>().ToList();
+
+            Assert.That(actual, Has.Count.EqualTo(2));
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual[0].Level, Is.EqualTo(ConditionLevel.NORMAL));
+                Assert.That(actual[0].Type, Is.EqualTo("SYSTEM"));
+                Assert.That(actual[0].Message, Is.Null.Or.Empty);
+                Assert.That(actual[0].GetValue(ValueKeys.Qualifier), Is.Null);
+                Assert.That(actual[1].Level, Is.EqualTo(ConditionLevel.FAULT));
+                Assert.That(actual[1].NativeCode, Is.EqualTo("E42"));
+                Assert.That(actual[1].Qualifier, Is.EqualTo(ConditionQualifier.HIGH));
+                Assert.That(actual[1].Message, Is.EqualTo("Too hot"));
+            });
+        }
+
+        /// <summary>
+        /// A value that is neither an array nor an object is not a
+        /// Condition container and throws.
+        /// </summary>
+        [Test]
+        public void Deserialize_throws_for_a_value_that_is_not_an_array_or_object()
+        {
             Assert.Throws<JsonException>(() =>
-                JsonSerializer.Deserialize<JsonConditions>(legacyV1));
+                JsonSerializer.Deserialize<JsonConditions>("\"UNAVAILABLE\""));
+        }
+
+        /// <summary>
+        /// Reading the object keyed by level does not change what is
+        /// written: the array of single-key wrappers.
+        /// </summary>
+        [Test]
+        public void Serialize_writes_the_array_of_wrappers_after_reading_the_object_keyed_by_level()
+        {
+            var conditions = JsonSerializer.Deserialize<JsonConditions>("{\"Normal\":[{\"dataItemId\":\"n1\"}]}");
+
+            var actual = JsonSerializer.Serialize(conditions, SparseOptions());
+
+            Assert.That(actual, Does.StartWith("[{\"Normal\":{\"dataItemId\":\"n1\""));
         }
 
         /// <summary>

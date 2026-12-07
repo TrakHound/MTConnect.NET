@@ -15,16 +15,20 @@ namespace MTConnect.Streams.Json
     /// objects, one wrapper per observation, in insertion order.
     /// </summary>
     /// <remarks>
-    /// The type shape IS the wire shape — <see cref="JsonConditions"/>
-    /// inherits <see cref="List{T}"/> of <see cref="JsonConditionWrapper"/>
-    /// so System.Text.Json's default serializer handles both directions
-    /// with no custom converter. Emitting bytes:
+    /// <see cref="JsonConditions"/> inherits <see cref="List{T}"/> of
+    /// <see cref="JsonConditionWrapper"/> and is written as that list:
     /// <code>[{"Normal":{...}},{"Warning":{...}},{"Fault":{...}}]</code>
-    /// requires only that each wrapper carries exactly one non-null
+    /// which requires only that each wrapper carries exactly one non-null
     /// property (enforced by convention, not by runtime validation) and
     /// that the four properties on <see cref="JsonConditionWrapper"/> are
     /// annotated with
     /// <c>[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]</c>.
+    /// <para>
+    /// Reading goes through <see cref="JsonConditionsConverter"/>, which
+    /// accepts that list and also the object keyed by level that cppagent
+    /// serves (observed from cppagent 2.8 with <c>jsonVersion</c> 2):
+    /// <code>{"Normal":[{...},{...}],"Fault":[{...}]}</code>
+    /// </para>
     /// <para>
     /// Element ordering on the wire follows list insertion order. The
     /// <see cref="JsonConditions(IEnumerable{IObservationOutput})"/> ctor
@@ -41,6 +45,7 @@ namespace MTConnect.Streams.Json
     /// <see cref="List{T}.Add(T)"/> control ordering explicitly.
     /// </para>
     /// </remarks>
+    [JsonConverter(typeof(JsonConditionsConverter))]
     public sealed class JsonConditions : List<JsonConditionWrapper>
     {
         /// <summary>

@@ -5,6 +5,9 @@ using MTConnect.NET_JSON_cppagent.Streams;
 using MTConnect.Observations;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace MTConnect.Streams.Json
@@ -96,6 +99,67 @@ namespace MTConnect.Streams.Json
 
 
         /// <summary>
+        /// Converts a value read from a JSON document to the string an
+        /// Observation carries, which is the text the XML document has for
+        /// the same value: a number is written with the invariant culture
+        /// and without a trailing <c>.0</c> (<c>100.0</c> becomes
+        /// <c>100</c>), and an array becomes its values separated by a
+        /// space.
+        /// </summary>
+        internal static string GetValueString(object value)
+        {
+            switch (value)
+            {
+                case null: return null;
+                case string s: return s;
+                case JsonElement element: return GetValueString(element);
+                case double d: return d.ToString("R", CultureInfo.InvariantCulture);
+                case float f: return f.ToString("R", CultureInfo.InvariantCulture);
+                case IFormattable formattable: return formattable.ToString(null, CultureInfo.InvariantCulture);
+                default: return value.ToString();
+            }
+        }
+
+        private static string GetValueString(JsonElement element)
+        {
+            switch (element.ValueKind)
+            {
+                case JsonValueKind.Null:
+                case JsonValueKind.Undefined:
+                    return null;
+
+                case JsonValueKind.String:
+                    return element.GetString();
+
+                case JsonValueKind.Number:
+                    if (element.TryGetInt64(out var integer)) return integer.ToString(CultureInfo.InvariantCulture);
+                    return element.GetDouble().ToString("R", CultureInfo.InvariantCulture);
+
+                case JsonValueKind.Array:
+                    var builder = new StringBuilder();
+                    foreach (var item in element.EnumerateArray())
+                    {
+                        if (builder.Length > 0) builder.Append(' ');
+                        builder.Append(GetValueString(item));
+                    }
+                    return builder.ToString();
+
+                default:
+                    return element.GetRawText();
+            }
+        }
+
+        // cppagent writes a Data Set entry that was removed as {"removed": true} in place of its value
+        private static bool IsRemoved(object value)
+        {
+            return value is JsonElement element
+                && element.ValueKind == JsonValueKind.Object
+                && element.TryGetProperty("removed", out var removed)
+                && removed.ValueKind == JsonValueKind.True;
+        }
+
+
+        /// <summary>
         /// Converts strongly-typed data set entries to the cppagent key/value
         /// JSON shape, parsing numeric values to double when possible.
         /// </summary>
@@ -136,7 +200,14 @@ namespace MTConnect.Streams.Json
                 var jsonEntries = new List<IDataSetEntry>();
                 foreach (var entry in entries)
                 {
-                    jsonEntries.Add(new DataSetEntry(entry.Key, entry.Value));
+                    if (IsRemoved(entry.Value))
+                    {
+                        jsonEntries.Add(new DataSetEntry(entry.Key, DataSetObservation.EntryRemovedValue) { Removed = true });
+                    }
+                    else
+                    {
+                        jsonEntries.Add(new DataSetEntry(entry.Key, GetValueString(entry.Value)));
+                    }
                 }
                 return jsonEntries;
             }
@@ -201,7 +272,7 @@ namespace MTConnect.Streams.Json
                         var cells = new List<ITableCell>();
                         foreach (var cell in entry.Value)
                         {
-                            cells.Add(new TableCell(cell.Key, cell.Value));
+                            cells.Add(new TableCell(cell.Key, GetValueString(cell.Value)));
                         }
                         jsonEntries.Add(new TableEntry(entry.Key, cells));
                     }

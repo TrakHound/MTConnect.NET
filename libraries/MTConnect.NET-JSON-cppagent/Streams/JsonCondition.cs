@@ -161,7 +161,10 @@ namespace MTConnect.Streams.Json
             //condition.Level = Level.ConvertEnum<ConditionLevel>();
             condition.NativeCode = NativeCode;
             condition.NativeSeverity = NativeSeverity;
-            condition.Qualifier = Qualifier.ConvertEnum<ConditionQualifier>();
+            // Guard the optional Message and Qualifier so an absent or empty JSON property does not add a value
+            // the document does not have (a NOT_SPECIFIED qualifier)
+            if (!string.IsNullOrEmpty(Value)) condition.Message = Value;
+            if (!string.IsNullOrEmpty(Qualifier)) condition.Qualifier = Qualifier.ConvertEnum<ConditionQualifier>();
             return condition;
         }
     }

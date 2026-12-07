@@ -139,7 +139,7 @@ namespace MTConnect.Streams.Json
             // property does not stamp the observation with a stray
             // default-enum value (mirrors JsonDataItem.ToDataItem).
             if (!string.IsNullOrEmpty(ResetTriggered)) sample.ResetTriggered = ResetTriggered.ConvertEnum<ResetTriggered>();
-            if (Value != null) sample.Result = Value.ToString();
+            if (Value != null) sample.Result = GetValueString(Value);
             sample.SampleRate = SampleRate.HasValue ? SampleRate.Value : 0;
             if (!string.IsNullOrEmpty(Statistic)) sample.Statistic = Statistic.ConvertEnum<DataItemStatistic>();
             sample.Duration = Duration.HasValue ? Duration.Value : 0;
