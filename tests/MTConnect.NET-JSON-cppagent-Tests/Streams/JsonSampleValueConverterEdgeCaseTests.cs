@@ -1,6 +1,7 @@
 // Copyright (c) 2026 TrakHound Inc., All Rights Reserved.
 // TrakHound Inc. licenses this file to you under the MIT license.
 
+using System.Globalization;
 using System.Text.Json;
 using MTConnect.NET_JSON_cppagent.Streams;
 using MTConnect.Streams.Json;
@@ -130,7 +131,8 @@ namespace MTConnect.Tests.JsonCppagent.Streams
         /// <param name="payload">The payload.</param>
         [TestCase("true")]
         [TestCase("false")]
-        [TestCase("[1,2,3]")]
+        [TestCase("[[1,2],3]")]
+        [TestCase("[true]")]
         [TestCase("{\"k\":\"v\"}")]
         public void Read_throws_for_unsupported_token(string payload)
         {
@@ -143,6 +145,54 @@ namespace MTConnect.Tests.JsonCppagent.Streams
                 Throws.InstanceOf<JsonException>(),
                 $"Unsupported token payload '{payload}' must surface as a " +
                 "JsonException so feed corruption is visible to callers.");
+        }
+
+        // ---- Read of a multi-value Sample (an array of numbers) ----
+
+        /// <summary>
+        /// cppagent writes a multi-value Sample such as a PATH_POSITION as an
+        /// array of numbers; it is read as the space-separated value the XML
+        /// document has, where <c>0.0</c> is <c>0</c>.
+        /// </summary>
+        /// <param name="payload">The payload.</param>
+        /// <param name="expected">The value read.</param>
+        [TestCase("[94.181, 0.0, 641.4374]", "94.181 0 641.4374")]
+        [TestCase("[-119.9999,0,-10.4217]", "-119.9999 0 -10.4217")]
+        [TestCase("[1.5]", "1.5")]
+        [TestCase("[]", "")]
+        [TestCase("[1, \"UNAVAILABLE\", 3]", "1 UNAVAILABLE 3")]
+        public void Read_returns_space_separated_values_for_an_array(string payload, string expected)
+        {
+            var options = new JsonSerializerOptions();
+            options.Converters.Add(new JsonSampleValueConverter());
+
+            var actual = JsonSerializer.Deserialize<object>(payload, options);
+
+            Assert.That(actual, Is.EqualTo(expected));
+        }
+
+        /// <summary>
+        /// The values of a multi-value Sample are read with the invariant
+        /// culture, whatever the current culture is.
+        /// </summary>
+        [Test]
+        public void Read_of_an_array_uses_invariant_culture()
+        {
+            var options = new JsonSerializerOptions();
+            options.Converters.Add(new JsonSampleValueConverter());
+
+            var previous = CultureInfo.CurrentCulture;
+            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+            try
+            {
+                var actual = JsonSerializer.Deserialize<object>("[94.181, 0.0, 641.4374]", options);
+
+                Assert.That(actual, Is.EqualTo("94.181 0 641.4374"));
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previous;
+            }
         }
     }
 }

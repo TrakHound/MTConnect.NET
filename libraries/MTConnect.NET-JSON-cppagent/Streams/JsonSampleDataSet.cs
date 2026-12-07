@@ -142,6 +142,9 @@ namespace MTConnect.Streams.Json
             observation.CompositionId = CompositionId;
             observation.ResetTriggered = ResetTriggered.ConvertEnum<ResetTriggered>();
 
+            // The number of entries the document gives, which is 0 for an unavailable Observation
+            if (Count != null) observation.AddValue(ValueKeys.Count, GetValueString(Count.Value));
+
             if (Entries != null && !Entries.IsUnavailable)
             {
                 observation.Entries = CreateDataSetEntries(Entries.Entries);

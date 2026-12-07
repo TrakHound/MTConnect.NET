@@ -3,9 +3,11 @@
 
 using System;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MTConnect.Observations;
+using MTConnect.Streams.Json;
 
 namespace MTConnect.NET_JSON_cppagent.Streams
 {
@@ -24,17 +26,22 @@ namespace MTConnect.NET_JSON_cppagent.Streams
     ///   preserving backward compatibility for non-numeric Sample carriers.
     ///
     /// Read returns the boxed <see cref="double"/> for a JSON number token
-    /// and the unboxed string for a JSON string token. Any other token
-    /// kind (boolean, array, object) signals feed corruption and surfaces
-    /// as a <see cref="JsonException"/> so the failure is visible to the
-    /// caller instead of being silently dropped.
+    /// and the unboxed string for a JSON string token. A JSON array of
+    /// numbers, which cppagent writes for a multi-value Sample such as a
+    /// PATH_POSITION (<c>[94.181, 0.0, 641.4374]</c>), is returned as the
+    /// space-separated string the XML document carries
+    /// (<c>"94.181 0 641.4374"</c>). Any other token kind (boolean,
+    /// object, nested array) signals feed corruption and surfaces as a
+    /// <see cref="JsonException"/> so the failure is visible to the caller
+    /// instead of being silently dropped.
     /// </summary>
     public class JsonSampleValueConverter : JsonConverter<object>
     {
         /// <summary>
         /// Reads a sample value, returning a boxed <see cref="double"/>
-        /// for a JSON number token and the raw string for a JSON string
-        /// token. Any other token kind throws to make feed corruption
+        /// for a JSON number token, the raw string for a JSON string
+        /// token, and the space-separated values for a JSON array of
+        /// numbers. Any other token kind throws to make feed corruption
         /// visible rather than silently dropped.
         /// </summary>
         public override object Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -45,11 +52,41 @@ namespace MTConnect.NET_JSON_cppagent.Streams
                     return reader.GetDouble();
                 case JsonTokenType.String:
                     return reader.GetString();
+                case JsonTokenType.StartArray:
+                    return ReadArray(ref reader);
                 default:
                     throw new JsonException(
                         $"Unsupported token kind '{reader.TokenType}' for a Sample value; " +
-                        "expected a JSON number or string token.");
+                        "expected a JSON number, string or array token.");
             }
+        }
+
+        // A multi-value Sample (for example a PATH_POSITION) is written by cppagent as an array of numbers.
+        // The Observation carries it as the space-separated string that the XML document has
+        private static string ReadArray(ref Utf8JsonReader reader)
+        {
+            var builder = new StringBuilder();
+
+            while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+            {
+                if (builder.Length > 0) builder.Append(' ');
+
+                switch (reader.TokenType)
+                {
+                    case JsonTokenType.Number:
+                        builder.Append(JsonObservation.GetValueString(reader.GetDouble()));
+                        break;
+                    case JsonTokenType.String:
+                        builder.Append(reader.GetString());
+                        break;
+                    default:
+                        throw new JsonException(
+                            $"Unsupported token kind '{reader.TokenType}' in a multi-value Sample; " +
+                            "expected a JSON number or string token.");
+                }
+            }
+
+            return builder.ToString();
         }
 
         /// <summary>

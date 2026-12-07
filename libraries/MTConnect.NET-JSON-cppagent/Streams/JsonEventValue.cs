@@ -23,6 +23,15 @@ namespace MTConnect.Streams.Json
         [JsonPropertyName("value")]
         public object Value { get; set; }
 
+        /// <summary>
+        /// The hash of the Asset an ASSET_CHANGED or ASSET_ADDED event
+        /// refers to, as cppagent reports it. Read from a document; not
+        /// written.
+        /// </summary>
+        [JsonPropertyName("hash")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string Hash { get; set; }
+
 
         /// <summary>
         /// Initializes an empty instance for JSON deserialization.
@@ -102,7 +111,10 @@ namespace MTConnect.Streams.Json
             e.SubType = SubType;
             e.CompositionId = CompositionId;
             e.ResetTriggered = ResetTriggered.ConvertEnum<ResetTriggered>();
-            if (Value != null) e.Result = Value.ToString();
+            if (Value != null) e.Result = GetValueString(Value);
+            if (!string.IsNullOrEmpty(NativeCode)) e.AddValue(ValueKeys.NativeCode, NativeCode);
+            if (!string.IsNullOrEmpty(AssetType)) e.AddValue(ValueKeys.AssetType, AssetType);
+            if (!string.IsNullOrEmpty(Hash)) e.AddValue(ValueKeys.Hash, Hash);
             return e;
         }
     }

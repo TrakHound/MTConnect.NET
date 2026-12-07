@@ -180,6 +180,7 @@ namespace MTConnect.Streams.Json
         {
             var componentStream = new ComponentStream();
 
+            componentStream.ComponentType = Component;
             componentStream.ComponentId = ComponentId;
             componentStream.Name = Name;
             componentStream.NativeName = NativeName;
