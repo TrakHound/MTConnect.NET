@@ -1395,6 +1395,20 @@ namespace MTConnect.Agents
                         dataItemTypes.Add(AssetRemovedDataItem.TypeId);
                     }
 
+                    // Add Required AssetAdded DataItem. AssetAdded was introduced in
+                    // v2.6 and v2.8 lists it among the DataItems every Device observes;
+                    // cppagent adds it whenever its schema version is 2.6 or later.
+                    var agentVersion = MTConnectVersion ?? MTConnectVersions.Max;
+                    if (agentVersion >= MTConnectVersions.Version26 && !dataItemTypes.Contains(AssetAddedDataItem.TypeId))
+                    {
+                        var assetAdded = new AssetAddedDataItem(obj.Id);
+                        assetAdded.Device = obj;
+                        assetAdded.Container = obj;
+                        assetAdded.Name = AssetAddedDataItem.NameId;
+                        dataItemList.Add(assetAdded);
+                        dataItemTypes.Add(AssetAddedDataItem.TypeId);
+                    }
+
                     // Add Required AssetCount DataItem
                     if (!dataItemTypes.Contains(AssetCountDataItem.TypeId))
                     {
@@ -2571,6 +2585,35 @@ namespace MTConnect.Agents
         }
 
         /// <summary>
+        /// Reports <paramref name="assetId"/> on one of a Device's Asset DataItems (AssetAdded, AssetChanged or AssetRemoved).
+        /// </summary>
+        protected void AddAssetObservation(string deviceUuid, IDataItem dataItem, string assetId, string assetType, long timestamp)
+        {
+            if (dataItem == null) return;
+
+            var observation = new ObservationInput();
+            observation.DataItemKey = dataItem.Id;
+            observation.AddValue(ValueKeys.Result, assetId);
+            observation.AddValue(ValueKeys.AssetType, assetType);
+            observation.Timestamp = timestamp;
+            AddObservation(deviceUuid, observation);
+        }
+
+        /// <summary>
+        /// Makes an Asset DataItem UNAVAILABLE when its current value is the given Asset, so it no longer points at an Asset that has since changed or been removed.
+        /// </summary>
+        protected void ClearAssetObservation(IDevice device, IDataItem dataItem, IAsset asset, long timestamp)
+        {
+            if (device == null || dataItem == null || asset == null) return;
+
+            if (_currentObservations.TryGetValue($"{device.Uuid}:{dataItem.Id}", out var current) &&
+                current != null && current.GetValue(ValueKeys.Result) == asset.AssetId)
+            {
+                AddAssetObservation(device.Uuid, dataItem, Observation.Unavailable, asset.Type, timestamp);
+            }
+        }
+
+        /// <summary>
         /// Extension point invoked when a new Asset is added so a derived Agent can persist it; the base implementation does nothing and returns <c>true</c>.
         /// </summary>
         /// <param name="asset">The newly added Asset.</param>
@@ -2634,18 +2677,24 @@ namespace MTConnect.Agents
                         // Add Asset to AssetBuffer
                         if (OnAssetUpdate(asset))
                         {
-                            // Update AssetChanged DataItem
+                            // Report the Asset on AssetAdded when it is new and the Device has
+                            // an AssetAdded DataItem (v2.6+), otherwise on AssetChanged. A change
+                            // to the Asset currently reported as added makes AssetAdded
+                            // UNAVAILABLE, as cppagent does.
                             if (!device.DataItems.IsNullOrEmpty())
                             {
+                                var assetAdded = device.DataItems.FirstOrDefault(o => o.Type == AssetAddedDataItem.TypeId);
                                 var assetChanged = device.DataItems.FirstOrDefault(o => o.Type == AssetChangedDataItem.TypeId);
-                                if (assetChanged != null)
+                                var timestamp = asset.Timestamp.ToUnixTime();
+
+                                if (exists || assetAdded == null)
                                 {
-                                    var assetChangedObservation = new ObservationInput();
-                                    assetChangedObservation.DataItemKey = assetChanged.Id;
-                                    assetChangedObservation.AddValue(ValueKeys.Result, asset.AssetId);
-                                    assetChangedObservation.AddValue(ValueKeys.AssetType, asset.Type);
-                                    assetChangedObservation.Timestamp = asset.Timestamp.ToUnixTime();
-                                    AddObservation(deviceUuid, assetChangedObservation);
+                                    if (assetChanged != null) AddAssetObservation(deviceUuid, assetChanged, asset.AssetId, asset.Type, timestamp);
+                                    ClearAssetObservation(device, assetAdded, asset, timestamp);
+                                }
+                                else
+                                {
+                                    AddAssetObservation(deviceUuid, assetAdded, asset.AssetId, asset.Type, timestamp);
                                 }
                             }
 

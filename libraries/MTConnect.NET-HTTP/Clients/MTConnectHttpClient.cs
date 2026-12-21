@@ -1136,13 +1136,20 @@ namespace MTConnect.Clients
             if (observations.IsNullOrEmpty() || cancel.IsCancellationRequested) return;
 
             // Fully-qualified to disambiguate from the Devices property below; the namespace using above is shadowed inside this class.
+            // From v2.6 an Agent reports a new Asset on AssetAdded and only changes on AssetChanged, so watch both.
             var assetIds = observations
-                .Where(o => o.Type != null && o.Type.ToUnderscoreUpper() == MTConnect.Devices.DataItems.AssetChangedDataItem.TypeId)
+                .Where(o => o.Type != null && IsAssetUpdateType(o.Type.ToUnderscoreUpper()))
                 .Select(o => o.GetValue(ValueKeys.Result))
                 .Where(o => !string.IsNullOrEmpty(o) && o != Observation.Unavailable)
                 .ToList();
 
             if (assetIds.Count > 0) _ = ReadChangedAssetsAsync(assetIds, cancel);
+        }
+
+        private static bool IsAssetUpdateType(string type)
+        {
+            return type == MTConnect.Devices.DataItems.AssetChangedDataItem.TypeId ||
+                   type == MTConnect.Devices.DataItems.AssetAddedDataItem.TypeId;
         }
 
         private async Task ReadChangedAssetsAsync(IEnumerable<string> assetIds, CancellationToken cancel)
