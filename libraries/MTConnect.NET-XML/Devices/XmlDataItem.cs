@@ -318,7 +318,7 @@ namespace MTConnect.Devices.Xml
                 if (!string.IsNullOrEmpty(dataItem.Units)) writer.WriteAttributeString("units", dataItem.Units);
                 if (dataItem.Statistic != null) writer.WriteAttributeString("statistic", dataItem.Statistic.ToString());
                 if (dataItem.SampleRate > 0) writer.WriteAttributeString("sampleRate", dataItem.SampleRate.ToString());
-                if (dataItem.Discrete) writer.WriteAttributeString("discrete", dataItem.Discrete.ToString());
+                if (dataItem.Discrete) writer.WriteAttributeString("discrete", "true");
                 if (dataItem.Representation != DataItemRepresentation.VALUE) writer.WriteAttributeString("representation", dataItem.Representation.ToString());
                 if (dataItem.SignificantDigits > 0) writer.WriteAttributeString("significantDigits", dataItem.SignificantDigits.ToString());
                 if (!string.IsNullOrEmpty(dataItem.CompositionId)) writer.WriteAttributeString("compositionId", dataItem.CompositionId);
