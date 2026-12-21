@@ -19,7 +19,7 @@
 		<Configurations>Debug;Release;Package</Configurations>
 		<Nullable>annotations</Nullable>
 
-		<Description>MTConnect.NET-SysML is used to read and process the MTConnect SysML Model for use with the MTConnect.NET library. Supports MTConnect versions up to 2.7. Supports .NET 6 up to .NET 10</Description>
+		<Description>MTConnect.NET-SysML is used to read and process the MTConnect SysML Model for use with the MTConnect.NET library. Supports MTConnect versions up to 2.8. Supports .NET 6 up to .NET 10</Description>
 		<IsPackable>true</IsPackable>
 		<PackageReadmeFile>README-Nuget.md</PackageReadmeFile>
 

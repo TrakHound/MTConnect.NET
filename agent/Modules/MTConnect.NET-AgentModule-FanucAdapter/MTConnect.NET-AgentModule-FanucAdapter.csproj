@@ -18,7 +18,7 @@
 		<RootNamespace>MTConnect</RootNamespace>
 		<Configurations>Debug;Release;Package</Configurations>
 
-		<Description>MTConnect.NET-AgentModule-FanucAdapter reads data from Fanuc CNC controls using FOCAS over Ethernet for use with the MTConnectAgentApplication class in the MTConnect.NET-Applications-Agents library. Supports MTConnect versions up to 2.7. Supports .NET Framework 4.6.1 up to .NET 10</Description>
+		<Description>MTConnect.NET-AgentModule-FanucAdapter reads data from Fanuc CNC controls using FOCAS over Ethernet for use with the MTConnectAgentApplication class in the MTConnect.NET-Applications-Agents library. Supports MTConnect versions up to 2.8. Supports .NET Framework 4.6.1 up to .NET 10</Description>
 		<IsPackable>true</IsPackable>
 		<PackageReadmeFile>README-Nuget.md</PackageReadmeFile>
 
