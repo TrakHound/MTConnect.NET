@@ -37,6 +37,7 @@ namespace MTConnect
                         case 5: return Version25.Devices;
                         case 6: return Version26.Devices;
                         case 7: return Version27.Devices;
+                        case 8: return Version28.Devices;
                     }
 
                     break;
@@ -77,6 +78,7 @@ namespace MTConnect
                         case 5: return Version25.Streams;
                         case 6: return Version26.Streams;
                         case 7: return Version27.Streams;
+                        case 8: return Version28.Streams;
                     }
 
                     break;
@@ -116,6 +118,7 @@ namespace MTConnect
                         case 5: return Version25.Assets;
                         case 6: return Version26.Assets;
                         case 7: return Version27.Assets;
+                        case 8: return Version28.Assets;
                     }
 
                     break;
@@ -154,6 +157,7 @@ namespace MTConnect
                         case 5: return Version25.Error;
                         case 6: return Version26.Error;
                         case 7: return Version27.Error;
+                        case 8: return Version28.Error;
                     }
 
                     break;
@@ -162,6 +166,19 @@ namespace MTConnect
             return null;
         }
 
+
+        static class Version28
+        {
+            public const string Assets = "urn:mtconnect.org:MTConnectAssets:2.8 /schemas/MTConnectAssets_2.8.xsd";
+            public const string Devices = "urn:mtconnect.org:MTConnectDevices:2.8 /schemas/MTConnectDevices_2.8.xsd";
+            public const string Error = "urn:mtconnect.org:MTConnectError:2.8 /schemas/MTConnectError_2.8.xsd";
+            public const string Streams = "urn:mtconnect.org:MTConnectStreams:2.8 /schemas/MTConnectStreams_2.8.xsd";
+
+            public static bool Match(string ns)
+            {
+                return ns == Assets || ns == Devices || ns == Error || ns == Streams;
+            }
+        }
 
         static class Version27
         {
