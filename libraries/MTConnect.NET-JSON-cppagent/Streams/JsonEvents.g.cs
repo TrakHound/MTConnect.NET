@@ -241,6 +241,10 @@ namespace MTConnect.Streams.Json
                 if (!FeatureMeasurementDataSet.IsNullOrEmpty()) foreach (var x in FeatureMeasurementDataSet) l.Add(x.ToObservation(FeatureMeasurementDataItem.TypeId));
                 if (!FeatureMeasurementTable.IsNullOrEmpty()) foreach (var x in FeatureMeasurementTable) l.Add(x.ToObservation(FeatureMeasurementDataItem.TypeId));
 
+                if (!FeaturePersistentId.IsNullOrEmpty()) foreach (var x in FeaturePersistentId) l.Add(x.ToObservation(FeaturePersistentIdDataItem.TypeId));
+                if (!FeaturePersistentIdDataSet.IsNullOrEmpty()) foreach (var x in FeaturePersistentIdDataSet) l.Add(x.ToObservation(FeaturePersistentIdDataItem.TypeId));
+                if (!FeaturePersistentIdTable.IsNullOrEmpty()) foreach (var x in FeaturePersistentIdTable) l.Add(x.ToObservation(FeaturePersistentIdDataItem.TypeId));
+
                 if (!Firmware.IsNullOrEmpty()) foreach (var x in Firmware) l.Add(x.ToObservation(FirmwareDataItem.TypeId));
                 if (!FirmwareDataSet.IsNullOrEmpty()) foreach (var x in FirmwareDataSet) l.Add(x.ToObservation(FirmwareDataItem.TypeId));
                 if (!FirmwareTable.IsNullOrEmpty()) foreach (var x in FirmwareTable) l.Add(x.ToObservation(FirmwareDataItem.TypeId));
@@ -1781,6 +1785,28 @@ namespace MTConnect.Streams.Json
         /// </summary>
         [JsonPropertyName("FeatureMeasurementTable")]
         public IEnumerable<JsonEventTable> FeatureMeasurementTable { get; set; }
+
+
+        /// <summary>
+        /// The <c>FeaturePersistentId</c> events reported with the scalar VALUE representation.
+        /// UUID of a feature. ISO 10303 AP 242/239.
+        /// </summary>
+        [JsonPropertyName("FeaturePersistentId")]
+        public IEnumerable<JsonEventValue> FeaturePersistentId { get; set; }
+
+        /// <summary>
+        /// The <c>FeaturePersistentId</c> events reported with the DATA_SET representation
+        /// (a set of key/value entries).
+        /// </summary>
+        [JsonPropertyName("FeaturePersistentIdDataSet")]
+        public IEnumerable<JsonEventDataSet> FeaturePersistentIdDataSet { get; set; }
+
+        /// <summary>
+        /// The <c>FeaturePersistentId</c> events reported with the TABLE representation
+        /// (a set of keyed rows of cells).
+        /// </summary>
+        [JsonPropertyName("FeaturePersistentIdTable")]
+        public IEnumerable<JsonEventTable> FeaturePersistentIdTable { get; set; }
 
 
         /// <summary>
@@ -5812,6 +5838,43 @@ namespace MTConnect.Streams.Json
                             jsonObservations.Add(new JsonEventTable(observation));
                         }
                         FeatureMeasurementTable = jsonObservations;
+                    }
+
+
+                    // Add FeaturePersistentId
+                    typeObservations = observationLookup.Get(FeaturePersistentIdDataItem.TypeId, DataItemRepresentation.VALUE);
+                    if (!typeObservations.IsNullOrEmpty())
+                    {
+                        var jsonObservations = new List<JsonEventValue>();
+                        foreach (var observation in typeObservations)
+                        {
+                            jsonObservations.Add(new JsonEventValue(observation));
+                        }
+                        FeaturePersistentId = jsonObservations;
+                    }
+
+                    // Add FeaturePersistentIdDataSet
+                    typeObservations = observationLookup.Get(FeaturePersistentIdDataItem.TypeId, DataItemRepresentation.DATA_SET);
+                    if (!typeObservations.IsNullOrEmpty())
+                    {
+                        var jsonObservations = new List<JsonEventDataSet>();
+                        foreach (var observation in typeObservations)
+                        {
+                            jsonObservations.Add(new JsonEventDataSet(observation));
+                        }
+                        FeaturePersistentIdDataSet = jsonObservations;
+                    }
+
+                    // Add FeaturePersistentIdTable
+                    typeObservations = observationLookup.Get(FeaturePersistentIdDataItem.TypeId, DataItemRepresentation.TABLE);
+                    if (!typeObservations.IsNullOrEmpty())
+                    {
+                        var jsonObservations = new List<JsonEventTable>();
+                        foreach (var observation in typeObservations)
+                        {
+                            jsonObservations.Add(new JsonEventTable(observation));
+                        }
+                        FeaturePersistentIdTable = jsonObservations;
                     }
 
 

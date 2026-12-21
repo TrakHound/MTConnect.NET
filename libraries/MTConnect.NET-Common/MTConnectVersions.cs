@@ -15,7 +15,7 @@ namespace MTConnect
         /// support for. Bumped when a new Version<c>NM</c> constant is
         /// introduced after the v<c>N.M</c> SysML XMI is regenerated.
         /// </summary>
-        public static Version Max => Version27;
+        public static Version Max => Version28;
 
         /// <summary>MTConnect Standard v1.0.</summary>
         public static readonly Version Version10 = new Version(1, 0);
@@ -84,5 +84,15 @@ namespace MTConnect
         /// revisions.
         /// </summary>
         public static readonly Version Version27 = new Version(2, 7);
+
+        /// <summary>
+        /// MTConnect Standard v2.8. Adds the <c>Elevation</c> Sample
+        /// (<c>GROUND_LEVEL</c> / <c>MEAN_SEA_LEVEL</c> subTypes), the
+        /// <c>METER</c> unit and <c>COUNT/MILLION</c> / <c>COUNT/TRILLION</c>
+        /// native units; makes <c>AssetAdded</c> a DataItem every Device
+        /// observes; corrects the <c>FeaturePersistentId</c> class name and
+        /// the <c>SwingAngle</c> default units (<c>DEGREE</c>).
+        /// </summary>
+        public static readonly Version Version28 = new Version(2, 8);
     }
 }

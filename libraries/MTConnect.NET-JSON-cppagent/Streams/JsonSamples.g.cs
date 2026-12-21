@@ -194,6 +194,11 @@ namespace MTConnect.Streams.Json
                 if (!ElectricalEnergyTable.IsNullOrEmpty()) foreach (var x in ElectricalEnergyTable) l.Add(x.ToObservation(ElectricalEnergyDataItem.TypeId));
                 if (!ElectricalEnergyTimeSeries.IsNullOrEmpty()) foreach (var x in ElectricalEnergyTimeSeries) l.Add(x.ToObservation(ElectricalEnergyDataItem.TypeId));
 
+                if (!Elevation.IsNullOrEmpty()) foreach (var x in Elevation) l.Add(x.ToObservation(ElevationDataItem.TypeId));
+                if (!ElevationDataSet.IsNullOrEmpty()) foreach (var x in ElevationDataSet) l.Add(x.ToObservation(ElevationDataItem.TypeId));
+                if (!ElevationTable.IsNullOrEmpty()) foreach (var x in ElevationTable) l.Add(x.ToObservation(ElevationDataItem.TypeId));
+                if (!ElevationTimeSeries.IsNullOrEmpty()) foreach (var x in ElevationTimeSeries) l.Add(x.ToObservation(ElevationDataItem.TypeId));
+
                 if (!EquipmentTimer.IsNullOrEmpty()) foreach (var x in EquipmentTimer) l.Add(x.ToObservation(EquipmentTimerDataItem.TypeId));
                 if (!EquipmentTimerDataSet.IsNullOrEmpty()) foreach (var x in EquipmentTimerDataSet) l.Add(x.ToObservation(EquipmentTimerDataItem.TypeId));
                 if (!EquipmentTimerTable.IsNullOrEmpty()) foreach (var x in EquipmentTimerTable) l.Add(x.ToObservation(EquipmentTimerDataItem.TypeId));
@@ -1463,6 +1468,35 @@ namespace MTConnect.Streams.Json
         /// </summary>
         [JsonPropertyName("ElectricalEnergyTimeSeries")]
         public IEnumerable<JsonSampleTimeSeries> ElectricalEnergyTimeSeries { get; set; }
+
+
+        /// <summary>
+        /// The <c>Elevation</c> samples reported with the scalar VALUE representation.
+        /// Height of a geographic location above a fixed reference point
+        /// </summary>
+        [JsonPropertyName("Elevation")]
+        public IEnumerable<JsonSampleValue> Elevation { get; set; }
+
+        /// <summary>
+        /// The <c>Elevation</c> samples reported with the DATA_SET representation
+        /// (a set of key/value entries).
+        /// </summary>
+        [JsonPropertyName("ElevationDataSet")]
+        public IEnumerable<JsonSampleDataSet> ElevationDataSet { get; set; }
+
+        /// <summary>
+        /// The <c>Elevation</c> samples reported with the TABLE representation
+        /// (a set of keyed rows of cells).
+        /// </summary>
+        [JsonPropertyName("ElevationTable")]
+        public IEnumerable<JsonSampleTable> ElevationTable { get; set; }
+
+        /// <summary>
+        /// The <c>Elevation</c> samples reported with the TIME_SERIES representation
+        /// (a sequence of values sampled at a fixed rate).
+        /// </summary>
+        [JsonPropertyName("ElevationTimeSeries")]
+        public IEnumerable<JsonSampleTimeSeries> ElevationTimeSeries { get; set; }
 
 
         /// <summary>
@@ -4902,6 +4936,55 @@ namespace MTConnect.Streams.Json
                             jsonObservations.Add(new JsonSampleTimeSeries(observation));
                         }
                         ElectricalEnergyTimeSeries = jsonObservations;
+                    }
+
+
+                    // Add Elevation
+                    typeObservations = observationLookup.Get(ElevationDataItem.TypeId, DataItemRepresentation.VALUE);
+                    if (!typeObservations.IsNullOrEmpty())
+                    {
+                        var jsonObservations = new List<JsonSampleValue>();
+                        foreach (var observation in typeObservations)
+                        {
+                            jsonObservations.Add(new JsonSampleValue(observation));
+                        }
+                        Elevation = jsonObservations;
+                    }
+
+                    // Add ElevationDataSet
+                    typeObservations = observationLookup.Get(ElevationDataItem.TypeId, DataItemRepresentation.DATA_SET);
+                    if (!typeObservations.IsNullOrEmpty())
+                    {
+                        var jsonObservations = new List<JsonSampleDataSet>();
+                        foreach (var observation in typeObservations)
+                        {
+                            jsonObservations.Add(new JsonSampleDataSet(observation));
+                        }
+                        ElevationDataSet = jsonObservations;
+                    }
+
+                    // Add ElevationTable
+                    typeObservations = observationLookup.Get(ElevationDataItem.TypeId, DataItemRepresentation.TABLE);
+                    if (!typeObservations.IsNullOrEmpty())
+                    {
+                        var jsonObservations = new List<JsonSampleTable>();
+                        foreach (var observation in typeObservations)
+                        {
+                            jsonObservations.Add(new JsonSampleTable(observation));
+                        }
+                        ElevationTable = jsonObservations;
+                    }
+
+                    // Add ElevationTimeSeries
+                    typeObservations = observationLookup.Get(ElevationDataItem.TypeId, DataItemRepresentation.TIME_SERIES);
+                    if (!typeObservations.IsNullOrEmpty())
+                    {
+                        var jsonObservations = new List<JsonSampleTimeSeries>();
+                        foreach (var observation in typeObservations)
+                        {
+                            jsonObservations.Add(new JsonSampleTimeSeries(observation));
+                        }
+                        ElevationTimeSeries = jsonObservations;
                     }
 
 

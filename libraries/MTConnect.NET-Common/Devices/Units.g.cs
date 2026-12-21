@@ -114,6 +114,11 @@ namespace MTConnect.Devices
         public const string LITER_PER_SECOND = "LITER/SECOND";
         
         /// <summary>
+        /// Length in meter
+        /// </summary>
+        public const string METER = "METER";
+        
+        /// <summary>
         /// Acceleration in meter per second squared.
         /// </summary>
         public const string METER_PER_SECOND_SQUARED = "METER/SECOND^2";

@@ -33,7 +33,7 @@ namespace MTConnect.Devices.DataItems
         /// <summary>
         /// The default <c>units</c> for this DataItem as defined by the MTConnect Standard.
         /// </summary>
-        public const string DefaultUnits = Devices.Units.MILLIMETER;
+        public const string DefaultUnits = Devices.Units.DEGREE;
 
         /// <summary>
         /// The description of this DataItem as defined by the MTConnect Standard.
