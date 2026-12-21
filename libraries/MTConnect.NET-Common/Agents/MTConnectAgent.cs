@@ -1380,6 +1380,7 @@ namespace MTConnect.Agents
                         assetChanged.Device = obj;
                         assetChanged.Container = obj;
                         assetChanged.Name = AssetChangedDataItem.NameId;
+                        assetChanged.Discrete = true;
                         dataItemList.Add(assetChanged);
                         dataItemTypes.Add(AssetChangedDataItem.TypeId);
                     }
@@ -1405,6 +1406,7 @@ namespace MTConnect.Agents
                         assetAdded.Device = obj;
                         assetAdded.Container = obj;
                         assetAdded.Name = AssetAddedDataItem.NameId;
+                        assetAdded.Discrete = true;
                         dataItemList.Add(assetAdded);
                         dataItemTypes.Add(AssetAddedDataItem.TypeId);
                     }

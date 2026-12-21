@@ -111,11 +111,18 @@ namespace MTConnect.Devices
             // Add Device Changed DataItem to Agent
             dataItems.Add(new DeviceChangedDataItem(Id) { Device = this, Container = this });
 
-            // Add Asset Added DataItem to Agent
-            dataItems.Add(new AssetChangedDataItem(Id) { Device = this, Container = this });
+            // Add Asset Changed DataItem to Agent (discrete, as cppagent declares it)
+            dataItems.Add(new AssetChangedDataItem(Id) { Device = this, Container = this, Discrete = true });
 
             // Add Asset Removed DataItem to Agent
             dataItems.Add(new AssetRemovedDataItem(Id) { Device = this, Container = this });
+
+            // Add Asset Added DataItem to Agent (v2.6+, discrete, as cppagent declares it)
+            var version = _agent?.MTConnectVersion ?? MTConnectVersions.Max;
+            if (version >= MTConnectVersions.Version26)
+            {
+                dataItems.Add(new AssetAddedDataItem(Id) { Device = this, Container = this, Discrete = true });
+            }
 
             // Add Asset Count DataItem to Agent
             dataItems.Add(new AssetCountDataItem(Id) { Device = this, Container = this });

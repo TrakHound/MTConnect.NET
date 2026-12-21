@@ -106,6 +106,30 @@ namespace MTConnect.Tests.Common.V2_8
             Assert.That(Current(broker, AssetChangedDataItem.TypeId), Is.EqualTo(Observation.Unavailable));
         }
 
+        /// <summary>The AssetAdded / AssetChanged DataItems the Agent adds are discrete, as cppagent declares them.</summary>
+        [Test]
+        public void Added_AssetAdded_and_AssetChanged_are_discrete()
+        {
+            using var broker = CreateBroker();
+            var dataItems = broker.GetDevice("d1")!.DataItems;
+
+            Assert.That(dataItems.Single(o => o.Type == AssetAddedDataItem.TypeId).Discrete, Is.True);
+            Assert.That(dataItems.Single(o => o.Type == AssetChangedDataItem.TypeId).Discrete, Is.True);
+        }
+
+        /// <summary>The Agent device carries a discrete AssetAdded from v2.6, like cppagent's, and none before.</summary>
+        [Test]
+        public void Agent_device_has_a_discrete_AssetAdded_from_v2_6()
+        {
+            using var v28 = new MTConnectAgentBroker(new AgentConfiguration { DefaultVersion = MTConnectVersions.Version28 });
+            var agentDataItems = v28.Agent.DataItems;
+            Assert.That(agentDataItems.Single(o => o.Type == AssetAddedDataItem.TypeId).Discrete, Is.True);
+            Assert.That(agentDataItems.Single(o => o.Type == AssetChangedDataItem.TypeId).Discrete, Is.True);
+
+            using var v25 = new MTConnectAgentBroker(new AgentConfiguration { DefaultVersion = MTConnectVersions.Version25 });
+            Assert.That(v25.Agent.DataItems.Any(o => o.Type == AssetAddedDataItem.TypeId), Is.False);
+        }
+
         /// <summary>Before v2.6 there is no AssetAdded, so a new Asset is reported on AssetChanged as before.</summary>
         [Test]
         public void Before_v2_6_new_asset_is_reported_on_AssetChanged()
