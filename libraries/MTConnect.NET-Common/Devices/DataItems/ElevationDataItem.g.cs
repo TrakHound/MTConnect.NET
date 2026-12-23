@@ -52,12 +52,12 @@ namespace MTConnect.Devices.DataItems
         public enum SubTypes
         {
             /// <summary>
-            /// GROUND_LEVEL
+            /// Physical interface between the Earth's surface and the atmosphere at a specific horizontal coordinate
             /// </summary>
             GROUND_LEVEL,
             
             /// <summary>
-            /// MEAN_SEA_LEVEL
+            /// Surface representing the arithmetic mean of all sea levels at a specific location over a defined period
             /// </summary>
             MEAN_SEA_LEVEL
         }
@@ -107,8 +107,8 @@ namespace MTConnect.Devices.DataItems
             var s = subType.ConvertEnum<SubTypes>();
             switch (s)
             {
-                case SubTypes.GROUND_LEVEL: return "GROUND_LEVEL";
-                case SubTypes.MEAN_SEA_LEVEL: return "MEAN_SEA_LEVEL";
+                case SubTypes.GROUND_LEVEL: return "Physical interface between the Earth's surface and the atmosphere at a specific horizontal coordinate";
+                case SubTypes.MEAN_SEA_LEVEL: return "Surface representing the arithmetic mean of all sea levels at a specific location over a defined period";
             }
 
             return null;

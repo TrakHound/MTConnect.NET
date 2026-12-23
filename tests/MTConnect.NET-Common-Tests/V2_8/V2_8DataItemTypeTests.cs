@@ -47,6 +47,14 @@ namespace MTConnect.Tests.Common.V2_8
             Assert.That(di.Id, Does.StartWith("dev1"));
         }
 
+        /// <summary>Each Elevation subType carries the model's description, not just its name.</summary>
+        [TestCase("GROUND_LEVEL", "Physical interface between the Earth's surface and the atmosphere")]
+        [TestCase("MEAN_SEA_LEVEL", "Surface representing the arithmetic mean of all sea levels")]
+        public void Elevation_subType_has_the_model_description(string subType, string expected)
+        {
+            Assert.That(ElevationDataItem.GetSubTypeDescription(subType), Does.StartWith(expected));
+        }
+
         /// <summary>FeaturePersistentId exists as an EVENT DataItem, available from v2.2 as the model says.</summary>
         [Test]
         public void FeaturePersistentId_is_an_event_available_from_v2_2()

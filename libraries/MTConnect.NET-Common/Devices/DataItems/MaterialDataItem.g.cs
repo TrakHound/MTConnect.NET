@@ -47,17 +47,17 @@ namespace MTConnect.Devices.DataItems
         public enum SubTypes
         {
             /// <summary>
-            /// ELECTRODE
+            /// Component used for many electrical discharge manufacturing processes like welding
             /// </summary>
             ELECTRODE,
             
             /// <summary>
-            /// GAS
+            /// Fluid that has no definite shape or volume.
             /// </summary>
             GAS,
             
             /// <summary>
-            /// FILLER
+            /// Material used to fill a gap or space
             /// </summary>
             FILLER
         }
@@ -107,9 +107,9 @@ namespace MTConnect.Devices.DataItems
             var s = subType.ConvertEnum<SubTypes>();
             switch (s)
             {
-                case SubTypes.ELECTRODE: return "ELECTRODE";
-                case SubTypes.GAS: return "GAS";
-                case SubTypes.FILLER: return "FILLER";
+                case SubTypes.ELECTRODE: return "Component used for many electrical discharge manufacturing processes like welding";
+                case SubTypes.GAS: return "Fluid that has no definite shape or volume.";
+                case SubTypes.FILLER: return "Material used to fill a gap or space";
             }
 
             return null;

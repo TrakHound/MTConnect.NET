@@ -32,6 +32,14 @@ namespace MTConnect.SysML.Models.Devices
 
             var description = umlClass.Comments?.FirstOrDefault().Body;
             Description = ModelHelper.ProcessDescription(description);
+
+            // A comment such as "{{def(SampleEnum::ELEVATION)}} where the fixed
+            // reference point is {{def(DataItemSubType::GROUND_LEVEL)}}" is reduced
+            // to the literal's name. Use that literal's own description instead.
+            if (Description != null && Regex.IsMatch(Description, "^[A-Z][A-Z0-9_]*$"))
+            {
+                Description = ModelHelper.GetEnumLiteralDescription(xmiDocument, "DataItemSubTypeEnum", Description) ?? Description;
+            }
         }
     }
 }

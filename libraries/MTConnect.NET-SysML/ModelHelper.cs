@@ -148,6 +148,24 @@ namespace MTConnect.SysML
         }
 
         /// <summary>
+        /// Returns the cleaned documentation text of the literal
+        /// <paramref name="literalName"/> in the enumeration named
+        /// <paramref name="enumName"/>, or <c>null</c> when the enumeration,
+        /// literal or comment is not found.
+        /// </summary>
+        public static string GetEnumLiteralDescription(XmiDocument xmiDocument, string enumName, string literalName)
+        {
+            if (xmiDocument?.Model == null) return null;
+
+            var literal = GetEnumerations(GetAllPackages(xmiDocument.Model))
+                .Where(o => o.Name == enumName && o.Items != null)
+                .SelectMany(o => o.Items)
+                .FirstOrDefault(o => o.Name == literalName);
+
+            return ProcessDescription(literal?.Comments?.FirstOrDefault()?.Body);
+        }
+
+        /// <summary>
         /// Disambiguates a raw XMI enumeration name into the project's C#
         /// enum name (for example <c>CategoryEnum</c> becomes
         /// <c>DataItemCategoryEnum</c>); names without a mapping are returned

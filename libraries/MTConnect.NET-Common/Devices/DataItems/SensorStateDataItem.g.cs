@@ -47,22 +47,22 @@ namespace MTConnect.Devices.DataItems
         public enum SubTypes
         {
             /// <summary>
-            /// BINARY
+            /// Observed as a binary data type.
             /// </summary>
             BINARY,
             
             /// <summary>
-            /// BOOLEAN
+            /// Observed as a boolean data type.
             /// </summary>
             BOOLEAN,
             
             /// <summary>
-            /// ENUMERATED
+            /// Observed as a set containing a restricted number of discrete values where each discrete value is named and unique.ISO 21961:2003, 013
             /// </summary>
             ENUMERATED,
             
             /// <summary>
-            /// DETECT
+            /// Indicated by the presence or existence of something.
             /// </summary>
             DETECT
         }
@@ -112,10 +112,10 @@ namespace MTConnect.Devices.DataItems
             var s = subType.ConvertEnum<SubTypes>();
             switch (s)
             {
-                case SubTypes.BINARY: return "BINARY";
-                case SubTypes.BOOLEAN: return "BOOLEAN";
-                case SubTypes.ENUMERATED: return "ENUMERATED";
-                case SubTypes.DETECT: return "DETECT";
+                case SubTypes.BINARY: return "Observed as a binary data type.";
+                case SubTypes.BOOLEAN: return "Observed as a boolean data type.";
+                case SubTypes.ENUMERATED: return "Observed as a set containing a restricted number of discrete values where each discrete value is named and unique.ISO 21961:2003, 013";
+                case SubTypes.DETECT: return "Indicated by the presence or existence of something.";
             }
 
             return null;
