@@ -7,6 +7,8 @@ using MTConnect.Streams.Output;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
 
 namespace MTConnect.Servers.Http
 {
@@ -15,6 +17,26 @@ namespace MTConnect.Servers.Http
     /// </summary>
     public static class MTConnectHttpRequests
     {
+        /// <summary>
+        /// Creates the OUT_OF_RANGE Error for a query parameter, with the range the Agent accepts.
+        /// </summary>
+        internal static IEnumerable<IError> CreateOutOfRangeError(string message, string name, object value, ulong minimum, ulong maximum)
+        {
+            return new List<IError>
+            {
+                new Error(ErrorCode.OUT_OF_RANGE, message)
+                {
+                    QueryParameter = new ErrorQueryParameter
+                    {
+                        Name = name,
+                        Value = Convert.ToString(value, CultureInfo.InvariantCulture),
+                        Minimum = minimum,
+                        Maximum = maximum
+                    }
+                }
+            };
+        }
+
         /// <summary>
         /// An Agent responds to a Probe Request with an MTConnectDevices Response Document that contains the 
         /// Equipment Metadata for pieces of equipment that are requested and currently represented in the Agent.
@@ -171,14 +193,14 @@ namespace MTConnect.Servers.Http
             // Return MTConnectError Response Document : Out Of Range if "at" less than Agent FirstSequence
             if (at > 0 && at < mtconnectAgent.FirstSequence)
             {
-                var errorDocument = mtconnectAgent.GetErrorResponseDocument(ErrorCode.OUT_OF_RANGE, ErrorText.OutOfRangeAt, mtconnectVersion);
+                var errorDocument = mtconnectAgent.GetErrorResponseDocument(CreateOutOfRangeError(ErrorText.OutOfRangeAt, "at", at, mtconnectAgent.FirstSequence, mtconnectAgent.LastSequence), mtconnectVersion);
                 return new MTConnectHttpResponse(errorDocument, 404, documentFormat, stpw.ElapsedMilliseconds, formatOptions);
             }
 
             // Return MTConnectError Response Document : Out Of Range if "at" greater than Agent LastSequence
             if (at > 0 && at > mtconnectAgent.LastSequence)
             {
-                var errorDocument = mtconnectAgent.GetErrorResponseDocument(ErrorCode.OUT_OF_RANGE, ErrorText.OutOfRangeAt, mtconnectVersion);
+                var errorDocument = mtconnectAgent.GetErrorResponseDocument(CreateOutOfRangeError(ErrorText.OutOfRangeAt, "at", at, mtconnectAgent.FirstSequence, mtconnectAgent.LastSequence), mtconnectVersion);
                 return new MTConnectHttpResponse(errorDocument, 404, documentFormat, stpw.ElapsedMilliseconds, formatOptions);
             }
 
@@ -268,14 +290,14 @@ namespace MTConnect.Servers.Http
             // Return MTConnectError Response Document : Out Of Range if "at" less than Agent FirstSequence
             if (at > 0 && at < mtconnectAgent.FirstSequence)
             {
-                var errorDocument = mtconnectAgent.GetErrorResponseDocument(ErrorCode.OUT_OF_RANGE, ErrorText.OutOfRangeAt, mtconnectVersion);
+                var errorDocument = mtconnectAgent.GetErrorResponseDocument(CreateOutOfRangeError(ErrorText.OutOfRangeAt, "at", at, mtconnectAgent.FirstSequence, mtconnectAgent.LastSequence), mtconnectVersion);
                 return new MTConnectHttpResponse(errorDocument, 404, documentFormat, stpw.ElapsedMilliseconds, formatOptions);
             }
 
             // Return MTConnectError Response Document : Out Of Range if "at" greater than Agent LastSequence
             if (at > 0 && at > mtconnectAgent.LastSequence)
             {
-                var errorDocument = mtconnectAgent.GetErrorResponseDocument(ErrorCode.OUT_OF_RANGE, ErrorText.OutOfRangeAt, mtconnectVersion);
+                var errorDocument = mtconnectAgent.GetErrorResponseDocument(CreateOutOfRangeError(ErrorText.OutOfRangeAt, "at", at, mtconnectAgent.FirstSequence, mtconnectAgent.LastSequence), mtconnectVersion);
                 return new MTConnectHttpResponse(errorDocument, 404, documentFormat, stpw.ElapsedMilliseconds, formatOptions);
             }
 
@@ -376,21 +398,21 @@ namespace MTConnect.Servers.Http
             // Return MTConnectError Response Document : Out Of Range if "from" less than Agent FirstSequence or greater than Agent LastSequence
             if (from > 0 && (from < mtconnectAgent.FirstSequence || from > mtconnectAgent.LastSequence))
             {
-                var errorDocument = mtconnectAgent.GetErrorResponseDocument(ErrorCode.OUT_OF_RANGE, ErrorText.OutOfRangeFrom, mtconnectVersion);
+                var errorDocument = mtconnectAgent.GetErrorResponseDocument(CreateOutOfRangeError(ErrorText.OutOfRangeFrom, "from", from, mtconnectAgent.FirstSequence, mtconnectAgent.LastSequence), mtconnectVersion);
                 return new MTConnectHttpResponse(errorDocument, 404, documentFormat, stpw.ElapsedMilliseconds, formatOptions);
             }
 
             // Return MTConnectError Response Document : Out Of Range if "to" less than Agent FirstSequence or greater than Agent LastSequence
             if (to > 0 && (to < mtconnectAgent.FirstSequence || to > mtconnectAgent.LastSequence))
             {
-                var errorDocument = mtconnectAgent.GetErrorResponseDocument(ErrorCode.OUT_OF_RANGE, ErrorText.OutOfRangeTo, mtconnectVersion);
+                var errorDocument = mtconnectAgent.GetErrorResponseDocument(CreateOutOfRangeError(ErrorText.OutOfRangeTo, "to", to, mtconnectAgent.FirstSequence, mtconnectAgent.LastSequence), mtconnectVersion);
                 return new MTConnectHttpResponse(errorDocument, 404, documentFormat, stpw.ElapsedMilliseconds, formatOptions);
             }
 
             // Return MTConnectError Response Document : Out Of Range if "count" is greater than the size of the buffer or equal to zero
             if (count == 0 || count > mtconnectAgent.BufferSize)
             {
-                var errorDocument = mtconnectAgent.GetErrorResponseDocument(ErrorCode.OUT_OF_RANGE, ErrorText.OutOfRangeCount, mtconnectVersion);
+                var errorDocument = mtconnectAgent.GetErrorResponseDocument(CreateOutOfRangeError(ErrorText.OutOfRangeCount, "count", count, 1, mtconnectAgent.BufferSize), mtconnectVersion);
                 return new MTConnectHttpResponse(errorDocument, 404, documentFormat, stpw.ElapsedMilliseconds, formatOptions);
             }
 
@@ -473,21 +495,21 @@ namespace MTConnect.Servers.Http
             // Return MTConnectError Response Document : Out Of Range if "from" less than Agent FirstSequence or greater than Agent LastSequence
             if (from > 0 && (from < mtconnectAgent.FirstSequence || from > mtconnectAgent.LastSequence))
             {
-                var errorDocument = mtconnectAgent.GetErrorResponseDocument(ErrorCode.OUT_OF_RANGE, ErrorText.OutOfRangeFrom, mtconnectVersion);
+                var errorDocument = mtconnectAgent.GetErrorResponseDocument(CreateOutOfRangeError(ErrorText.OutOfRangeFrom, "from", from, mtconnectAgent.FirstSequence, mtconnectAgent.LastSequence), mtconnectVersion);
                 return new MTConnectHttpResponse(errorDocument, 404, documentFormat, stpw.ElapsedMilliseconds, formatOptions);
             }
 
             // Return MTConnectError Response Document : Out Of Range if "to" less than Agent FirstSequence or greater than Agent LastSequence
             if (to > 0 && (to < mtconnectAgent.FirstSequence || to > mtconnectAgent.LastSequence))
             {
-                var errorDocument = mtconnectAgent.GetErrorResponseDocument(ErrorCode.OUT_OF_RANGE, ErrorText.OutOfRangeTo, mtconnectVersion);
+                var errorDocument = mtconnectAgent.GetErrorResponseDocument(CreateOutOfRangeError(ErrorText.OutOfRangeTo, "to", to, mtconnectAgent.FirstSequence, mtconnectAgent.LastSequence), mtconnectVersion);
                 return new MTConnectHttpResponse(errorDocument, 404, documentFormat, stpw.ElapsedMilliseconds, formatOptions);
             }
 
             // Return MTConnectError Response Document : Out Of Range if "count" is greater than the size of the buffer or equal to zero
             if (count == 0 || count > mtconnectAgent.BufferSize)
             {
-                var errorDocument = mtconnectAgent.GetErrorResponseDocument(ErrorCode.OUT_OF_RANGE, ErrorText.OutOfRangeCount, mtconnectVersion);
+                var errorDocument = mtconnectAgent.GetErrorResponseDocument(CreateOutOfRangeError(ErrorText.OutOfRangeCount, "count", count, 1, mtconnectAgent.BufferSize), mtconnectVersion);
                 return new MTConnectHttpResponse(errorDocument, 404, documentFormat, stpw.ElapsedMilliseconds, formatOptions);
             }
 
@@ -657,7 +679,8 @@ namespace MTConnect.Servers.Http
                 else
                 {
                     // Return MTConnectError Response Document
-                    var errorDocument = mtconnectAgent.GetErrorResponseDocument(ErrorCode.ASSET_NOT_FOUND, "The Request could not be interpreted.", mtconnectVersion);
+                    var errors = assetIds.Select(o => new Error(ErrorCode.ASSET_NOT_FOUND, "The Request could not be interpreted.") { AssetId = o }).ToList();
+                    var errorDocument = mtconnectAgent.GetErrorResponseDocument(errors, mtconnectVersion);
                     return new MTConnectHttpResponse(errorDocument, 404, documentFormat, duration, formatOptions);
                 }
             }

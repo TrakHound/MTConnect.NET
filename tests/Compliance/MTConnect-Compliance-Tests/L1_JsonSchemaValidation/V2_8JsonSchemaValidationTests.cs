@@ -5,8 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
 using Json.Schema;
 using MTConnect.Agents;
 using MTConnect.Assets.CuttingTools;
@@ -15,6 +19,7 @@ using MTConnect.Devices;
 using MTConnect.Devices.DataItems;
 using MTConnect.Errors;
 using MTConnect.Formatters;
+using MTConnect.Servers.Http;
 using NUnit.Framework;
 
 namespace MTConnect.Tests.Compliance.L1_JsonSchemaValidation
@@ -25,15 +30,15 @@ namespace MTConnect.Tests.Compliance.L1_JsonSchemaValidation
     // Source: https://github.com/mtconnect/schema, MTConnect*_2.8.schema.json,
     // embedded unmodified from Schemas/v2_8/.
     //
-    // Two defects in the published Streams schema are worked around here:
+    // Two defects in the published Streams schema are worked around here (the
+    // Error schema's are noted in its tests):
     //   - It still has the FeaturePersisitentId typo that the v2.8 model fixed,
     //     so LoadSchema corrects the name in memory.
     //   - UNAVAILABLE matches both branches of Availability's oneOf, so no
     //     document can report it. The tests set Availability to AVAILABLE.
     //
     // Where our output does not match the schema, the difference is asserted by
-    // name or the test is ignored with the reason, so neither
-    // a fix nor a new difference goes unnoticed.
+    // name, so neither a fix nor a new difference goes unnoticed.
     /// <summary>Validates v2.8 JSON v2 documents against the published v2.8 JSON schemas.</summary>
     [TestFixture]
     public class V2_8JsonSchemaValidationTests
@@ -171,14 +176,77 @@ namespace MTConnect.Tests.Compliance.L1_JsonSchemaValidation
                 "MTConnectAssets/Assets/CuttingTool/0/CuttingToolLifeCycle/CuttingItems/list");
         }
 
-        /// <summary>An error response is a valid MTConnectError v2.8 document.</summary>
+        /// <summary>Every kind of error is a valid MTConnectError v2.8 document.</summary>
         [Test]
-        [Ignore("JSON-cppagent writes errors in the library's own model (no MTConnectError root, numeric ErrorCode), not in the JSON v2 shape.")]
-        public void Error_document_is_valid()
+        public void Error_document_is_valid([Values] ErrorCode errorCode)
         {
             using var agent = CreateAgent();
+            var error = new Error(errorCode, "test error")
+            {
+                Uri = "/sample?from=1",
+                Request = "MTConnectStreams",
+                AssetId = errorCode == ErrorCode.ASSET_NOT_FOUND ? "tool-1" : null,
+                QueryParameter = errorCode is ErrorCode.OUT_OF_RANGE or ErrorCode.INVALID_PARAMETER_VALUE
+                    ? new ErrorQueryParameter { Name = "from", Value = "1", Minimum = 2, Maximum = 3 }
+                    : null,
+            };
 
-            AssertValid("Error", ToJson(ResponseDocumentFormatter.Format(FormatterId, agent.GetErrorResponseDocument(ErrorCode.NO_DEVICE, "No device"))));
+            var json = ToJson(ResponseDocumentFormatter.Format(FormatterId, agent.GetErrorResponseDocument(new[] { error })));
+
+            // The schema has a type for these two, but its ErrorCodeEnum does not list their codes.
+            if (errorCode is ErrorCode.INVALID_PARAMETER_VALUE or ErrorCode.INVALID_QUERY_PARAMETER)
+            {
+                Assert.That(Validate("Error", json), Has.Some.Contains("/errorCode"));
+                json["MTConnectError"]!["Errors"]!.AsObject().Single().Value![0]!["errorCode"] = "INVALID_REQUEST";
+            }
+
+            AssertValid("Error", json);
+        }
+
+        /// <summary>The HTTP server reports the failed Request, in a valid v2.8 document.</summary>
+        [TestCase("/nope/current", "NoDevice", 404)]
+        [TestCase("/nope/probe", "NoDevice", 404)]
+        [TestCase("/sample?count=-5", "InvalidRequest", 400)]
+        [TestCase("/sample?from=9&to=2", "InvalidRequest", 400)]
+        [TestCase("/sample?count=0", "OutOfRange", 404)]
+        [TestCase("/sample?from=99999999", "OutOfRange", 404)]
+        [TestCase("/current?at=99999999", "OutOfRange", 404)]
+        public async Task Http_error_is_valid(string request, string type, int status)
+        {
+            using var agent = CreateAgent();
+            var port = GetFreePort();
+            using var server = new MTConnectHttpServer(new HttpServerConfiguration { Port = port, Server = "127.0.0.1", DocumentFormat = FormatterId }, agent);
+            server.Start();
+
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            var response = await GetWhenReady(http, $"http://127.0.0.1:{port}{request}");
+            var json = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+
+            Assert.That((int)response.StatusCode, Is.EqualTo(status), json.ToString());
+            var error = json["MTConnectError"]!["Errors"]![type]![0]!;
+            Assert.That((string)error["URI"]!, Is.EqualTo(request));
+
+            // The schema's QueryParameterEnum has no "at", although cppagent reports it too.
+            if (request.Contains("at=")) error["QueryParameter"]!["name"] = "from";
+            AssertValid("Error", json);
+
+            server.Stop();
+        }
+
+        private static int GetFreePort()
+        {
+            using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            probe.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+            return ((IPEndPoint)probe.LocalEndPoint!).Port;
+        }
+
+        private static async Task<HttpResponseMessage> GetWhenReady(HttpClient http, string url)
+        {
+            for (var attempt = 0; ; attempt++)
+            {
+                try { return await http.GetAsync(url); }
+                catch (HttpRequestException) when (attempt < 50) { await Task.Delay(100); }
+            }
         }
     }
 }

@@ -88,7 +88,7 @@ namespace MTConnect.Servers
                 }
                 if (countValue > uint.MaxValue)
                 {
-                    var errorDocument = _mtconnectAgent.GetErrorResponseDocument(ErrorCode.OUT_OF_RANGE, ErrorText.OutOfRangeCount, format.Version);
+                    var errorDocument = _mtconnectAgent.GetErrorResponseDocument(MTConnectHttpRequests.CreateOutOfRangeError(ErrorText.OutOfRangeCount, "count", countValue, 1, _mtconnectAgent.BufferSize), format.Version);
                     return new MTConnectHttpResponse(errorDocument, 404, format.DocumentFormat, 0, format.FormatOptions);
                 }
                 var count = countValue.HasValue ? (uint)countValue.Value : _defaultCount;
