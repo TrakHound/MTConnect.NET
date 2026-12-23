@@ -8,12 +8,14 @@ using MTConnect.Assets;
 using MTConnect.Configurations;
 using MTConnect.Devices;
 using MTConnect.Formatters;
+using MTConnect.Mqtt;
 using MTConnect.Observations;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace MTConnect.Clients
@@ -40,13 +42,19 @@ namespace MTConnect.Clients
         /// <summary>The MQTT topic prefix used for every publish (sourced from the configuration).</summary>
         public string TopicPrefix => _configuration.TopicPrefix;
 
+        /// <summary>
+        /// Sends every <see cref="IMqttClient"/> publish when set, which applies its timeout and rate limit.
+        /// When null, messages are published directly and wait for the broker indefinitely.
+        /// </summary>
+        public MqttPublisher Publisher { get; set; }
+
         /// <summary>Raised after each successful publish with the topic of the message that was sent.</summary>
         public event EventHandler<string> MessageSent;
 
         /// <summary>Raised when a publish completes but the broker reports a non-success result; the argument is the topic that failed.</summary>
         public event EventHandler<string> SendError;
 
-        /// <summary>Raised when an <see cref="IMqttClient"/> publish throws (transport failure, malformed payload).</summary>
+        /// <summary>Raised when an <see cref="IMqttClient"/> publish throws (transport failure, timeout) or the entity could not be formatted.</summary>
         public event EventHandler<Exception> ClientError;
 
         /// <summary>Raised when an <see cref="MqttServer"/> inject throws (the embedded broker rejected the message).</summary>
@@ -76,6 +84,44 @@ namespace MTConnect.Clients
 
 
         /// <summary>
+        /// Publishes a message created by one of the <c>CreateMessage</c> overloads. Returns the broker's
+        /// result, or null when the publish failed. Raises <see cref="MessageSent"/>,
+        /// <see cref="SendError"/>, or <see cref="ClientError"/> depending on the outcome.
+        /// </summary>
+        /// <param name="mqttClient">The client to publish with.</param>
+        /// <param name="message">The message to publish.</param>
+        /// <param name="cancellationToken">Cancels waiting for the rate limit of <see cref="Publisher"/>.</param>
+        public async Task<MqttClientPublishResult> PublishMessage(IMqttClient mqttClient, MqttApplicationMessage message, CancellationToken cancellationToken = default)
+        {
+            if (mqttClient != null && mqttClient.IsConnected && message != null)
+            {
+                try
+                {
+                    var publisher = Publisher;
+                    var result = publisher != null
+                        ? await publisher.PublishAsync(mqttClient, message, cancellationToken)
+                        : await mqttClient.PublishAsync(message);
+
+                    if (result.IsSuccess)
+                    {
+                        if (MessageSent != null) MessageSent.Invoke(this, message.Topic);
+                    }
+                    else
+                    {
+                        if (SendError != null) SendError.Invoke(this, message.Topic);
+                    }
+                    return result;
+                }
+                catch (Exception ex)
+                {
+                    if (ClientError != null) ClientError.Invoke(this, ex);
+                }
+            }
+            return null;
+        }
+
+
+        /// <summary>
         /// Publishes a single device document to <c>{TopicPrefix}/Devices/{uuid}/Device</c> via
         /// the supplied <paramref name="mqttClient"/>. The message is retained so newly
         /// connecting clients see the latest device model. Raises <see cref="MessageSent"/>,
@@ -85,23 +131,18 @@ namespace MTConnect.Clients
         {
             if (mqttClient != null && mqttClient.IsConnected && device != null)
             {
+                MqttApplicationMessage message = null;
                 try
                 {
-                    var message = CreateMessage(device);
-                    var result = await mqttClient.PublishAsync(message);
-                    if (result.IsSuccess)
-                    {
-                        if (MessageSent != null) MessageSent.Invoke(this, message.Topic);
-                    }
-                    else
-                    {
-                        if (SendError != null) SendError.Invoke(this, message.Topic);
-                    }
+                    message = CreateMessage(device);
+                    if (message == null) throw new FormatException($"Device ({device.Uuid}) could not be formatted as \"{_configuration.DocumentFormat}\"");
                 }
                 catch (Exception ex)
                 {
                     if (ClientError != null) ClientError.Invoke(this, ex);
                 }
+
+                if (message != null) await PublishMessage(mqttClient, message);
             }
         }
 
@@ -162,24 +203,18 @@ namespace MTConnect.Clients
         {
             if (mqttClient != null && mqttClient.IsConnected && observation != null)
             {
+                MqttApplicationMessage message = null;
                 try
                 {
-                    var message = CreateMessage(observation);
-                    var result = await mqttClient.PublishAsync(message);
-                    if (result.IsSuccess)
-                    {
-                        if (MessageSent != null) MessageSent.Invoke(this, message.Topic);
-                    }
-                    else
-                    {
-                        if (SendError != null) SendError.Invoke(this, message.Topic);
-                    }
-                    return result;
+                    message = CreateMessage(observation);
+                    if (message == null) throw new FormatException($"Observation could not be formatted as \"{_configuration.DocumentFormat}\"");
                 }
                 catch (Exception ex)
                 {
                     if (ClientError != null) ClientError.Invoke(this, ex);
                 }
+
+                if (message != null) return await PublishMessage(mqttClient, message);
             }
             return null;
         }
@@ -193,24 +228,18 @@ namespace MTConnect.Clients
         {
             if (mqttClient != null && mqttClient.IsConnected && !observations.IsNullOrEmpty())
             {
+                MqttApplicationMessage message = null;
                 try
                 {
-                    var message = CreateMessage(observations);
-                    var result = await mqttClient.PublishAsync(message);
-                    if (result.IsSuccess)
-                    {
-                        if (MessageSent != null) MessageSent.Invoke(this, message.Topic);
-                    }
-                    else
-                    {
-                        if (SendError != null) SendError.Invoke(this, message.Topic);
-                    }
-                    return result;
+                    message = CreateMessage(observations);
+                    if (message == null) throw new FormatException($"Observation could not be formatted as \"{_configuration.DocumentFormat}\"");
                 }
                 catch (Exception ex)
                 {
                     if (ClientError != null) ClientError.Invoke(this, ex);
                 }
+
+                if (message != null) return await PublishMessage(mqttClient, message);
             }
             return null;
         }
@@ -282,7 +311,12 @@ namespace MTConnect.Clients
             }
         }
 
-        private MqttApplicationMessage CreateMessage(IObservation observation)
+        /// <summary>
+        /// Creates the message that publishes a single observation, or returns null when it cannot be formatted.
+        /// </summary>
+        /// <param name="observation">The content of the message.</param>
+        /// <param name="retain">Whether the broker keeps the message for clients that subscribe later.</param>
+        public MqttApplicationMessage CreateMessage(IObservation observation, bool retain = true)
         {
             if (observation != null)
             {
@@ -297,7 +331,7 @@ namespace MTConnect.Clients
                         var messageBuilder = new MqttApplicationMessageBuilder();
                         messageBuilder.WithTopic(topic);
                         SetPayload(messageBuilder, formatResult.Content);
-                        messageBuilder.WithRetainFlag(true);
+                        messageBuilder.WithRetainFlag(retain);
                         messageBuilder.WithQualityOfServiceLevel(GetQualityOfService(_configuration.Qos));
                         return messageBuilder.Build();
                     }
@@ -307,7 +341,12 @@ namespace MTConnect.Clients
             return null;
         }
 
-        private MqttApplicationMessage CreateMessage(IEnumerable<IObservation> observations)
+        /// <summary>
+        /// Creates the message that publishes observations that share the same DataItem, or returns null when it cannot be formatted.
+        /// </summary>
+        /// <param name="observations">The content of the message.</param>
+        /// <param name="retain">Whether the broker keeps the message for clients that subscribe later.</param>
+        public MqttApplicationMessage CreateMessage(IEnumerable<IObservation> observations, bool retain = true)
         {
             if (!observations.IsNullOrEmpty())
             {
@@ -323,7 +362,7 @@ namespace MTConnect.Clients
                         var messageBuilder = new MqttApplicationMessageBuilder();
                         messageBuilder.WithTopic(topic);
                         SetPayload(messageBuilder, formatResult.Content);
-                        messageBuilder.WithRetainFlag(true);
+                        messageBuilder.WithRetainFlag(retain);
                         messageBuilder.WithQualityOfServiceLevel(GetQualityOfService(_configuration.Qos));
                         return messageBuilder.Build();
                     }
@@ -343,23 +382,18 @@ namespace MTConnect.Clients
         {
             if (mqttClient != null && mqttClient.IsConnected && asset != null)
             {
+                MqttApplicationMessage message = null;
                 try
                 {
-                    var message = CreateMessage(asset);
-                    var result = await mqttClient.PublishAsync(message);
-                    if (result.IsSuccess)
-                    {
-                        if (MessageSent != null) MessageSent.Invoke(this, message.Topic);
-                    }
-                    else
-                    {
-                        if (SendError != null) SendError.Invoke(this, message.Topic);
-                    }
+                    message = CreateMessage(asset);
+                    if (message == null) throw new FormatException($"Asset ({asset.AssetId}) could not be formatted as \"{_configuration.DocumentFormat}\"");
                 }
                 catch (Exception ex)
                 {
                     if (ClientError != null) ClientError.Invoke(this, ex);
                 }
+
+                if (message != null) await PublishMessage(mqttClient, message);
             }
         }
 

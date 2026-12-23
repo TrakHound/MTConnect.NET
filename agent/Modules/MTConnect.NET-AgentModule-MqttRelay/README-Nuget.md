@@ -17,7 +17,7 @@ modules:
 
 * `port` - The MQTT broker port number. Default is `1883`
 
-* `timeout` - The timeout (in milliseconds) to use for connection and read/write. Default is `5000`
+* `timeout` - The timeout (in milliseconds) to use for connection and read/write, and for the broker to acknowledge each message. Default is `5000`
 
 * `reconnectInterval` - The interval (in milliseconds) to delay between disconnections. Default is `10000`
 
@@ -44,6 +44,12 @@ modules:
 * `indentOutput` - Sets whether to indent the output in each payload. Default is `false`
 
 * `durableRelay` - Enables durable relay mode. When set to `true`, the module saves the sequence number of the last observation it sent to disk and, after a network reconnect or agent restart, relays the observations it missed from the Agent's observation buffer. Observations that are no longer in the Agent's buffer cannot be relayed. Default is `false`.
+
+* `durableRelayRetain` - Sets whether the observations sent by `durableRelay` after a reconnect or restart have the MQTT retain flag set. When `false`, only the current value of each DataItem is retained, and it is sent after the missed observations. Set to `false` for brokers that limit how often a topic can be retained (such as AWS IoT Core). Default is `true`
+
+* `maxMessagesPerSecond` - The maximum number of messages to publish per second. Applies to everything the module publishes. Set this slightly below the limit of the broker. If observations are added faster than this for long enough, they are dropped from the Agent's buffer before they can be sent. Default is `0` (Unlimited)
+
+* `maxInFlight` - The maximum number of observations that can be waiting for the broker to acknowledge them. Only applies when `topicStructure` is `Entity`. Default is `64`
 
 * `tls` - Sets the TLS settings
 
@@ -77,6 +83,16 @@ modules:
       sampleInterval: 500
       topicPrefix: enterprise/site/area/line/cell/MTConnect
 ```
+
+When `topicStructure` is `Entity`, each observation is a separate message and can exceed the [AWS IoT Core limits](https://docs.aws.amazon.com/general/latest/gr/iot-core.html) of 100 publishes per second for a connection and 1 retained message per second for a topic. Limit the rate and do not retain missed observations:
+```yaml
+      topicStructure: Entity
+      qos: 1
+      durableRelay: true
+      durableRelayRetain: false
+      maxMessagesPerSecond: 90
+```
+New observations are always retained, so a DataItem that changes more than once per second can still exceed the limit for a topic.
 
 ### AWS Greengrass Moquette Configuration Example
 ```yaml

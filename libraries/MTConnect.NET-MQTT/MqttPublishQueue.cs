@@ -55,9 +55,15 @@ namespace MTConnect.Mqtt
 
             _queue.Enqueue(item);
 
-            // Wake the consumer (at most one pending signal)
-            if (Interlocked.Exchange(ref _signaled, 1) == 0) _signal.Release();
+            Wake();
             return true;
+        }
+
+        /// <summary>Wakes the consumer so that it runs its idle callback, even when nothing was added to the queue.</summary>
+        public void Wake()
+        {
+            // At most one pending signal
+            if (Interlocked.Exchange(ref _signaled, 1) == 0) _signal.Release();
         }
 
         /// <summary>
@@ -120,7 +126,18 @@ namespace MTConnect.Mqtt
         /// Publishes <paramref name="items"/> with up to the configured number in flight, reporting each
         /// result to <paramref name="completed"/> in list order. Returns <c>true</c> when every publish succeeded.
         /// </summary>
-        public async Task<bool> PublishInOrderAsync(IReadOnlyList<T> items, Func<T, Task<bool>> publish, Action<T, bool> completed)
+        public Task<bool> PublishInOrderAsync(IReadOnlyList<T> items, Func<T, Task<bool>> publish, Action<T, bool> completed)
+        {
+            return PublishInOrderAsync(items, publish, completed, false);
+        }
+
+        /// <summary>
+        /// Publishes <paramref name="items"/> with up to the configured number in flight, reporting each
+        /// result to <paramref name="completed"/> in list order. When <paramref name="stopOnFailure"/> is set,
+        /// no more items are started once one has failed; items already in flight are still reported.
+        /// Returns <c>true</c> when every publish succeeded.
+        /// </summary>
+        public async Task<bool> PublishInOrderAsync(IReadOnlyList<T> items, Func<T, Task<bool>> publish, Action<T, bool> completed, bool stopOnFailure)
         {
             var allSucceeded = true;
             var inFlight = new Queue<KeyValuePair<T, Task<bool>>>(Math.Min(items.Count, _maxInFlight));
@@ -146,7 +163,11 @@ namespace MTConnect.Mqtt
                     success = false;
                 }
 
-                if (!success) allSucceeded = false;
+                if (!success)
+                {
+                    allSucceeded = false;
+                    if (stopOnFailure) i = items.Count;
+                }
                 completed?.Invoke(head.Key, success);
             }
 

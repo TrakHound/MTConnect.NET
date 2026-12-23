@@ -251,6 +251,12 @@ namespace MTConnect.Formatters
         }
 
 
+        /// <summary>
+        /// Returns whether an entity formatter exists for the given format.
+        /// </summary>
+        /// <param name="documentFormatterId">The identifier of the document format.</param>
+        public static bool IsSupported(string documentFormatterId) => GetFormatter(documentFormatterId) != null;
+
         private static IEntityFormatter GetFormatter(string id)
         {
             if (!string.IsNullOrEmpty(id))
