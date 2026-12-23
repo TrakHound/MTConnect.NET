@@ -24,6 +24,16 @@ namespace MTConnect.Devices
         public const string CENTIPOISE = "CENTIPOISE";
         
         /// <summary>
+        /// Number of occurrences of a specific event or entity per one million total occurrences
+        /// </summary>
+        public const string COUNT_PER_MILLION = "COUNT/MILLION";
+        
+        /// <summary>
+        /// Number of occurrences of a specific event or entity per one trillion total occurrences
+        /// </summary>
+        public const string COUNT_PER_TRILLION = "COUNT/TRILLION";
+        
+        /// <summary>
         /// Geometric volume in cubic foot.
         /// </summary>
         public const string CUBIC_FOOT = "CUBIC_FOOT";

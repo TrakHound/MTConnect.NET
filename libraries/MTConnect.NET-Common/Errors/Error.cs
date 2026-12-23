@@ -22,6 +22,26 @@ namespace MTConnect.Errors
         /// </summary>
         public string Value { get; set; }
 
+        /// <summary>
+        /// The HTTP Request that caused the Error, as path and query (for example "/sample?from=1").
+        /// </summary>
+        public string Uri { get; set; }
+
+        /// <summary>
+        /// The Response Document type that was requested (for example "MTConnectStreams").
+        /// </summary>
+        public string Request { get; set; }
+
+        /// <summary>
+        /// The AssetId that was requested, for an ASSET_NOT_FOUND Error.
+        /// </summary>
+        public string AssetId { get; set; }
+
+        /// <summary>
+        /// The query parameter that caused the Error, for example for an OUT_OF_RANGE Error.
+        /// </summary>
+        public ErrorQueryParameter QueryParameter { get; set; }
+
 
         /// <summary>
         /// Initializes an empty Error, leaving the code and description to be set by a deserializer or caller.

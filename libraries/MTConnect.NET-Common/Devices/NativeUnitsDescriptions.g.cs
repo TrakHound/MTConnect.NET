@@ -24,6 +24,16 @@ namespace MTConnect.Devices
         public const string CENTIPOISE = "Viscosity in centipoise.";
         
         /// <summary>
+        /// Number of occurrences of a specific event or entity per one million total occurrences
+        /// </summary>
+        public const string COUNT_PER_MILLION = "Number of occurrences of a specific event or entity per one million total occurrences";
+        
+        /// <summary>
+        /// Number of occurrences of a specific event or entity per one trillion total occurrences
+        /// </summary>
+        public const string COUNT_PER_TRILLION = "Number of occurrences of a specific event or entity per one trillion total occurrences";
+        
+        /// <summary>
         /// Geometric volume in cubic foot.
         /// </summary>
         public const string CUBIC_FOOT = "Geometric volume in cubic foot.";
@@ -239,6 +249,8 @@ namespace MTConnect.Devices
                 case NativeUnits.AMPERE_HOUR: return "Electric charge in ampere hour.";
                 case NativeUnits.BAR: return "Pressure in bar.";
                 case NativeUnits.CENTIPOISE: return "Viscosity in centipoise.";
+                case NativeUnits.COUNT_PER_MILLION: return "Number of occurrences of a specific event or entity per one million total occurrences";
+                case NativeUnits.COUNT_PER_TRILLION: return "Number of occurrences of a specific event or entity per one trillion total occurrences";
                 case NativeUnits.CUBIC_FOOT: return "Geometric volume in cubic foot.";
                 case NativeUnits.CUBIC_FOOT_PER_HOUR: return "Change of geometric volume in cubic foot per hour.";
                 case NativeUnits.CUBIC_FOOT_PER_MINUTE: return "Change of geometric volume in cubic foot per minute.";

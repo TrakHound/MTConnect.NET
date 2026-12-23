@@ -174,7 +174,7 @@ namespace MTConnect.Errors.Xml
                 writer.WriteAttributeString("xmlns", "xsi", null, Namespaces.DefaultXmlSchemaInstance);
 
                 // Write Schema Location
-                writer.WriteAttributeString("xsi", "schemaLocation", null, Schemas.GetStreams(document.Version.Major, document.Version.Minor));
+                writer.WriteAttributeString("xsi", "schemaLocation", null, Schemas.GetError(document.Version.Major, document.Version.Minor));
 
                 // Write Header
                 XmlErrorHeader.WriteXml(writer, document.Header);

@@ -98,6 +98,7 @@ namespace MTConnect.Devices
                     case NativeUnits.FOOT:
                         switch (nativeUnits)
                         {
+                            case Units.METER: return value / 0.3048;
                             case Units.MILLIMETER: return value / 25.4 / 12;
                             case NativeUnits.INCH: return value / 12;
                         }
@@ -149,6 +150,7 @@ namespace MTConnect.Devices
                     case NativeUnits.INCH:
                         switch (nativeUnits)
                         {
+                            case Units.METER: return value / 0.0254;
                             case Units.MILLIMETER: return value / 25.4;
                             case NativeUnits.FOOT: return value * 12;
                         }
@@ -256,9 +258,20 @@ namespace MTConnect.Devices
                         }
                         break;
 
+                    case Units.METER:
+                        switch (nativeUnits)
+                        {
+                            case NativeUnits.FOOT: return value * 0.3048;
+                            case NativeUnits.INCH: return value * 0.0254;
+                            case NativeUnits.MICROMETER: return value / 1000000;
+                            case Units.MILLIMETER: return value / 1000;
+                        }
+                        break;
+
                     case Units.MILLIMETER:
                         switch (nativeUnits)
                         {
+                            case Units.METER: return value * 1000;
                             case NativeUnits.FOOT: return value * 25.4 * 12;
                             case NativeUnits.INCH: return value * 25.4;
                         }
@@ -362,6 +375,16 @@ namespace MTConnect.Devices
                         {
                             case Units.MILLIGRAM: return value / 453592;
                             case Units.KILOGRAM: return value * 2.20462262;
+                        }
+                        break;
+
+                    // COUNT/MILLION and COUNT/TRILLION are ratios, so they convert to
+                    // PERCENT but not to COUNT, which needs the total number.
+                    case Units.PERCENT:
+                        switch (nativeUnits)
+                        {
+                            case NativeUnits.COUNT_PER_MILLION: return value / 10000;
+                            case NativeUnits.COUNT_PER_TRILLION: return value / 10000000000;
                         }
                         break;
 

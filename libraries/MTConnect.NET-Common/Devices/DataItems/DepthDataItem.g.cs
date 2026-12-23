@@ -57,22 +57,22 @@ namespace MTConnect.Devices.DataItems
         public enum SubTypes
         {
             /// <summary>
-            /// PLUNGE
+            /// Move with a rush or sudden impulse into or out of
             /// </summary>
             PLUNGE,
             
             /// <summary>
-            /// PECK
+            /// Move suddenly or in a jerking motion
             /// </summary>
             PECK,
             
             /// <summary>
-            /// CUT
+            /// Engagement of a tool edge in material
             /// </summary>
             CUT,
             
             /// <summary>
-            /// LAYER
+            /// Sheet, quantity, or thickness of material, typically one of several, covering a surface or body
             /// </summary>
             LAYER
         }
@@ -122,10 +122,10 @@ namespace MTConnect.Devices.DataItems
             var s = subType.ConvertEnum<SubTypes>();
             switch (s)
             {
-                case SubTypes.PLUNGE: return "PLUNGE";
-                case SubTypes.PECK: return "PECK";
-                case SubTypes.CUT: return "CUT";
-                case SubTypes.LAYER: return "LAYER";
+                case SubTypes.PLUNGE: return "Move with a rush or sudden impulse into or out of";
+                case SubTypes.PECK: return "Move suddenly or in a jerking motion";
+                case SubTypes.CUT: return "Engagement of a tool edge in material";
+                case SubTypes.LAYER: return "Sheet, quantity, or thickness of material, typically one of several, covering a surface or body";
             }
 
             return null;

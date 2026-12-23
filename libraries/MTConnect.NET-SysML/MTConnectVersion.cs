@@ -15,7 +15,7 @@ namespace MTConnect.SysML
         /// <summary>
         /// Returns the fully qualified <c>MTConnectVersions.VersionXY</c>
         /// constant name for the given version, or <c>null</c> when the
-        /// version is null or outside the known v1.0-v2.7 range.
+        /// version is null or outside the known v1.0-v2.8 range.
         /// </summary>
         public static string GetVersionEnum(Version version)
         {
@@ -26,6 +26,7 @@ namespace MTConnect.SysML
                     case 2:
                         switch (version.Minor)
                         {
+                            case 8: return "MTConnectVersions.Version28";
                             case 7: return "MTConnectVersions.Version27";
                             case 6: return "MTConnectVersions.Version26";
                             case 5: return "MTConnectVersions.Version25";

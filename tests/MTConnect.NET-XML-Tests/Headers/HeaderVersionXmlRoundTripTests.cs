@@ -64,6 +64,9 @@ namespace MTConnect.Tests.XML.Headers
                 new Version(2, 3),
                 new Version(2, 4),
                 new Version(2, 5),
+                new Version(2, 6),
+                new Version(2, 7),
+                new Version(2, 8),
             };
         }
 

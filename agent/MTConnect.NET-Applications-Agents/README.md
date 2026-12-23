@@ -101,7 +101,7 @@ Key configuration properties:
 * `assetBufferSize` - Maximum number of assets held in the asset buffer. Default is `1024`.
 * `durable` - When `true`, buffers are written to disk and survive application restarts. Default is `false`.
 * `durableBufferPath` - The base path to the directory the buffer files are written to when `durable` is `true`.
-* `defaultVersion` - The MTConnect version used for response documents when the client does not specify one. Default is the latest version supported (`2.7`).
+* `defaultVersion` - The MTConnect version used for response documents when the client does not specify one. Default is the latest version supported (`2.8`).
 * `enableValidation` - When `true`, observations are validated against their DataItem when they are added and marked as valid or invalid in the output. Default is `false`.
 * `enableAgentDevice` - When `true`, the Agent Device is output. Default is `true`.
 * `monitorConfigurationFiles` - When `true`, configuration file changes trigger an automatic agent restart. Default is `true`.

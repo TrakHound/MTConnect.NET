@@ -39,12 +39,20 @@ namespace MTConnect.Tests.Common.V2_6_V2_7
             Assert.That(MTConnectVersions.Version27, Is.EqualTo(new Version(2, 7)));
         }
 
-        // Locks Max to Version27 against accidental rollback.
-        /// <summary>Pins the behaviour expressed by the test name: max equals version27.</summary>
+        // Source: MTConnect SysML model v2.8 (mtconnect/mtconnect_sysml_portal, Version2.8).
+        /// <summary>Pins the behaviour expressed by the test name: version28 constant equals 2 8.</summary>
         [Test]
-        public void Max_equals_Version27()
+        public void Version28_constant_equals_2_8()
         {
-            Assert.That(MTConnectVersions.Max, Is.EqualTo(MTConnectVersions.Version27));
+            Assert.That(MTConnectVersions.Version28, Is.EqualTo(new Version(2, 8)));
+        }
+
+        // Locks Max to Version28 against accidental rollback.
+        /// <summary>Pins the behaviour expressed by the test name: max equals version28.</summary>
+        [Test]
+        public void Max_equals_Version28()
+        {
+            Assert.That(MTConnectVersions.Max, Is.EqualTo(MTConnectVersions.Version28));
         }
 
         // Pin that the version list contains no 1.9 entry.
@@ -63,10 +71,10 @@ namespace MTConnect.Tests.Common.V2_6_V2_7
                 .OrderBy(x => x.Value)
                 .ToList();
 
-            // 17 expected: v1.0-v1.8 (9) + v2.0-v2.7 (8). The Standard skipped v1.9
+            // 18 expected: v1.0-v1.8 (9) + v2.0-v2.8 (9). The Standard skipped v1.9
             // entirely so there is no Version19 constant.
-            Assert.That(versions.Count, Is.EqualTo(17),
-                "Expected 17 version constants (v1.0-v1.8 plus v2.0-v2.7). Got " +
+            Assert.That(versions.Count, Is.EqualTo(18),
+                "Expected 18 version constants (v1.0-v1.8 plus v2.0-v2.8). Got " +
                 string.Join(", ", versions.Select(x => x.Name)));
 
             var distinct = versions.Select(x => x.Value).Distinct().Count();

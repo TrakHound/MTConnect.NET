@@ -52,12 +52,12 @@ namespace MTConnect.Devices.DataItems
         public enum SubTypes
         {
             /// <summary>
-            /// ACTUAL
+            /// Reported value of an observation.
             /// </summary>
             ACTUAL,
             
             /// <summary>
-            /// TARGET
+            /// Goal of the operation or process.
             /// </summary>
             TARGET
         }
@@ -107,8 +107,8 @@ namespace MTConnect.Devices.DataItems
             var s = subType.ConvertEnum<SubTypes>();
             switch (s)
             {
-                case SubTypes.ACTUAL: return "ACTUAL";
-                case SubTypes.TARGET: return "TARGET";
+                case SubTypes.ACTUAL: return "Reported value of an observation.";
+                case SubTypes.TARGET: return "Goal of the operation or process.";
             }
 
             return null;

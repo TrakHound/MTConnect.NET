@@ -196,7 +196,7 @@ namespace MTConnect.Assets.Xml
                 writer.WriteAttributeString("xmlns", "xsi", null, Namespaces.DefaultXmlSchemaInstance);
 
                 // Write Schema Location
-                writer.WriteAttributeString("xsi", "schemaLocation", null, Schemas.GetStreams(document.Version.Major, document.Version.Minor));
+                writer.WriteAttributeString("xsi", "schemaLocation", null, Schemas.GetAssets(document.Version.Major, document.Version.Minor));
 
                 // Write Header
                 XmlAssetsHeader.WriteXml(writer, document.Header);

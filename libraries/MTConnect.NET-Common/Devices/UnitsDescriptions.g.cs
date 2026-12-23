@@ -114,6 +114,11 @@ namespace MTConnect.Devices
         public const string LITER_PER_SECOND = "Volumetric flow in liter per second.";
         
         /// <summary>
+        /// Length in meter
+        /// </summary>
+        public const string METER = "Length in meter";
+        
+        /// <summary>
         /// Acceleration in meter per second squared.
         /// </summary>
         public const string METER_PER_SECOND_SQUARED = "Acceleration in meter per second squared.";
@@ -302,6 +307,7 @@ namespace MTConnect.Devices
                 case Units.KILOGRAM: return "Mass in kilogram.";
                 case Units.LITER: return "Volume in liter.";
                 case Units.LITER_PER_SECOND: return "Volumetric flow in liter per second.";
+                case Units.METER: return "Length in meter";
                 case Units.METER_PER_SECOND_SQUARED: return "Acceleration in meter per second squared.";
                 case Units.MICRO_RADIAN: return "Tilt in micro radian.";
                 case Units.MILLIGRAM: return "Mass in milligram.";

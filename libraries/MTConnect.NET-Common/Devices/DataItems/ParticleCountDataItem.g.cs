@@ -52,17 +52,17 @@ namespace MTConnect.Devices.DataItems
         public enum SubTypes
         {
             /// <summary>
-            /// GAS
+            /// Fluid that has no definite shape or volume.
             /// </summary>
             GAS,
             
             /// <summary>
-            /// LIQUID
+            /// Fluid that has a definite volume but no definite shape.
             /// </summary>
             LIQUID,
             
             /// <summary>
-            /// SOLID
+            /// Matter that has a definite shape and a definite volume.
             /// </summary>
             SOLID
         }
@@ -112,9 +112,9 @@ namespace MTConnect.Devices.DataItems
             var s = subType.ConvertEnum<SubTypes>();
             switch (s)
             {
-                case SubTypes.GAS: return "GAS";
-                case SubTypes.LIQUID: return "LIQUID";
-                case SubTypes.SOLID: return "SOLID";
+                case SubTypes.GAS: return "Fluid that has no definite shape or volume.";
+                case SubTypes.LIQUID: return "Fluid that has a definite volume but no definite shape.";
+                case SubTypes.SOLID: return "Matter that has a definite shape and a definite volume.";
             }
 
             return null;

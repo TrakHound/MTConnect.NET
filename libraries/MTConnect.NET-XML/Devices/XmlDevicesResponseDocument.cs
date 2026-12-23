@@ -228,7 +228,7 @@ namespace MTConnect.Devices.Xml
                 }
 
                 // Write Schema Location
-                writer.WriteAttributeString("xsi", "schemaLocation", null, Schemas.GetStreams(document.Version.Major, document.Version.Minor));
+                writer.WriteAttributeString("xsi", "schemaLocation", null, Schemas.GetDevices(document.Version.Major, document.Version.Minor));
 
                 // Write Header
                 XmlDevicesHeader.WriteXml(writer, document.Header);

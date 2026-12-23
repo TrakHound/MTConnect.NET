@@ -378,6 +378,10 @@ namespace MTConnect.Servers.Http
             if (!string.IsNullOrEmpty(outputCommentsString)) formatOptions.Add(new KeyValuePair<string, string>("outputComments", outputCommentsString));
             else formatOptions.Add(new KeyValuePair<string, string>("outputComments", _serverConfiguration.OutputComments.ToString()));
 
+            // Error documents report the Request that caused them
+            formatOptions.Add(new KeyValuePair<string, string>("requestUri", GetRequestUri(httpRequest)));
+            formatOptions.Add(new KeyValuePair<string, string>("requestDocument", GetRequestDocument(requestType)));
+
             return new RequestFormat
             {
                 Version = version,
@@ -385,6 +389,26 @@ namespace MTConnect.Servers.Http
                 ValidationLevel = validationLevel,
                 FormatOptions = formatOptions
             };
+        }
+
+        private static string GetRequestUri(IHttpRequestInternal httpRequest)
+        {
+            var query = httpRequest.RawQueryString?.TrimStart('?');
+            return string.IsNullOrEmpty(query) ? httpRequest.OriginalPath : $"{httpRequest.OriginalPath}?{query}";
+        }
+
+        private static string GetRequestDocument(string requestType)
+        {
+            switch (requestType)
+            {
+                case MTConnectRequestType.Probe: return "MTConnectDevices";
+                case MTConnectRequestType.Current:
+                case MTConnectRequestType.Sample: return "MTConnectStreams";
+                case MTConnectRequestType.Asset:
+                case MTConnectRequestType.Assets: return "MTConnectAssets";
+            }
+
+            return null;
         }
 
         /// <summary>

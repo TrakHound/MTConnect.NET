@@ -149,6 +149,30 @@ namespace MTConnect.Tests.Http.Clients
         }
 
         /// <summary>
+        /// A JSON v2 Error document, as written by cppagent, raises MTConnectError like an XML one does.
+        /// </summary>
+        [TestCase("404 Not Found")]
+        [TestCase("200 OK")]
+        [Timeout(15000)]
+        public async Task ProbeClient_JsonErrorDocument_RaisesMTConnectError(string status)
+        {
+            const string json = @"{""MTConnectError"":{""jsonVersion"":2,""Header"":{""version"":""2.8.0.7"",""creationTime"":""2026-12-23T23:03:10Z"",""instanceId"":1,""sender"":""agent"",""schemaVersion"":""2.8""},""Errors"":{""NoDevice"":[{""ErrorMessage"":""Could not find the device 'nope'"",""URI"":""/nope/probe"",""errorCode"":""NO_DEVICE""}]}}}";
+            using var server = CannedHttpServer.Respond(CannedHttpServer.HttpResponse(status, "application/json", Encoding.UTF8.GetBytes(json)));
+
+            IErrorResponseDocument? error = null;
+            Exception? connectionError = null;
+            var client = new MTConnectHttpProbeClient(server.Authority, "nope", "JSON-cppagent");
+            client.MTConnectError += (s, doc) => error = doc;
+            client.ConnectionError += (s, ex) => connectionError = ex;
+
+            var document = await client.GetAsync(CancellationToken.None);
+
+            Assert.That(document, Is.Null);
+            Assert.That(error, Is.Not.Null, connectionError?.Message);
+            Assert.That(error!.Errors.Single().ErrorCode, Is.EqualTo(ErrorCode.NO_DEVICE));
+        }
+
+        /// <summary>
         /// Pins the behaviour expressed by the test name: probe client sync get reports error document too.
         /// </summary>
         [Test]

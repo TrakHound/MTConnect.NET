@@ -12,11 +12,12 @@ namespace MTConnect.Tests.Common.Agents
 {
     /// <summary>
     /// Pins the contract that <see cref="MTConnectAgent.AddDevice"/> backfills
-    /// the four required Device-level DataItems exactly once each, regardless
+    /// the required Device-level DataItems exactly once each, regardless
     /// of the starting state of <c>device.DataItems</c>:
     ///   - Availability
     ///   - AssetChanged
     ///   - AssetRemoved
+    ///   - AssetAdded (when the Agent serves v2.6 or later, as cppagent does)
     ///   - AssetCount
     ///
     /// Lets the inner-loop perf optimization (cast DataItems once and use a
@@ -30,6 +31,7 @@ namespace MTConnect.Tests.Common.Agents
             AvailabilityDataItem.TypeId,
             AssetChangedDataItem.TypeId,
             AssetRemovedDataItem.TypeId,
+            AssetAddedDataItem.TypeId,
             AssetCountDataItem.TypeId,
         };
 
@@ -48,6 +50,7 @@ namespace MTConnect.Tests.Common.Agents
                     new AvailabilityDataItem("dev1"),
                     new AssetChangedDataItem("dev1"),
                     new AssetRemovedDataItem("dev1"),
+                    new AssetAddedDataItem("dev1"),
                     new AssetCountDataItem("dev1"),
                 },
                 _ => null,
@@ -110,6 +113,20 @@ namespace MTConnect.Tests.Common.Agents
                 Assert.That(added.DataItems!.Any(d => d.Type == requiredType), Is.True,
                     $"Required DataItem type '{requiredType}' must still be backfilled when custom DataItems are present.");
             }
+        }
+
+        /// <summary>AssetAdded was introduced in v2.6, so an Agent serving an earlier version does not add it.</summary>
+        [Test]
+        public void AddDevice_does_not_add_AssetAdded_before_v2_6()
+        {
+            using var agent = new MTConnectAgent(uuid: "test-agent", initializeAgentDevice: false);
+            agent.MTConnectVersion = MTConnectVersions.Version25;
+            var device = new Device { Id = "dev1", Uuid = "dev1-uuid", Name = "dev1", Type = Device.TypeId };
+
+            var added = agent.AddDevice(device, initializeDataItems: false);
+
+            Assert.That(added!.DataItems!.Any(d => d.Type == AssetAddedDataItem.TypeId), Is.False);
+            Assert.That(added.DataItems!.Any(d => d.Type == AssetChangedDataItem.TypeId), Is.True);
         }
     }
 }

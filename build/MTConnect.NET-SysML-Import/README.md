@@ -157,7 +157,7 @@ sed -i 's|Supports MTConnect versions up to 2\.7|Supports MTConnect versions up 
   README.md $(grep -rl --include='*.csproj' 'Supports MTConnect versions up to 2\.7' libraries agent adapter)
 ```
 
-The Features list in the root `README.md` also names the version ("Fully compatible up to the latest MTConnect 2.7"); update that line by hand.
+The Features list in the root `README.md` also names the version ("Fully compatible up to the latest MTConnect 2.8"); update that line by hand.
 
 ### 6. Per-version compliance doc
 

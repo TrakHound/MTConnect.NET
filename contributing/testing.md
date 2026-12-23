@@ -6,6 +6,7 @@ This page is the entry point for everything test-related in MTConnect.NET. Per-v
 
 - [`contributing/testing/v2-6.md`](testing/v2-6.md) — MTConnect Standard v2.6 compliance matrix.
 - [`contributing/testing/v2-7.md`](testing/v2-7.md) — MTConnect Standard v2.7 compliance matrix.
+- [`contributing/testing/v2-8.md`](testing/v2-8.md) — MTConnect Standard v2.8 compliance matrix.
 - [`contributing/testing/workflows.md`](testing/workflows.md) — CI workflow + local harness catalog.
 
 Each matrix lists every spec-defined element / attribute / enum value introduced or modified at that version with status (`Live` / `Pending`) and the test class that pins it.

@@ -33,7 +33,7 @@
 </table>
 
 ## Overview
-This project is a full implementation of an MTConnect Agent used to read data from industrial machine tools and devices. This MTConnect Agent application is fully compatible with the latest **Version 2.7 of the MTConnect Standard**.
+This project is a full implementation of an MTConnect Agent used to read data from industrial machine tools and devices. This MTConnect Agent application is fully compatible with the latest **Version 2.8 of the MTConnect Standard**.
 
 #### Features
 - Plugin architecture to support Http Server, Mqtt Broker, Mqtt Relay, SHDR Adapters, Web UI, etc.
@@ -367,7 +367,7 @@ assetBufferSize: 1000
 
 * `ignoreTimestamps` - Overwrite timestamps with the agent time. This will correct clock drift but will not give as accurate relative time since it will not take into consideration network latencies. This can be overridden on a per adapter basis. Default is `false`.
 
-* `defaultVersion` - Sets the default MTConnect version to output response documents for. Default is the latest version supported (`2.7`).
+* `defaultVersion` - Sets the default MTConnect version to output response documents for. Default is the latest version supported (`2.8`).
 
 * `sender` - Sets the `sender` attribute in the Header of response documents. Default is the host name of the machine the Agent is running on.
 

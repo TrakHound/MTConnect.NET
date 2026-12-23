@@ -6,6 +6,7 @@ using MTConnect.Assets.Json;
 using MTConnect.Devices;
 using MTConnect.Devices.Json;
 using MTConnect.Errors;
+using MTConnect.Errors.Json;
 using MTConnect.Streams;
 using MTConnect.Streams.Json;
 using MTConnect.Streams.Output;
@@ -108,9 +109,9 @@ namespace MTConnect.Formatters
         }
 
         /// <summary>
-        /// Serializes an Error response document as JSON. The error
-        /// document has no cppagent-specific surrogate shape so it is
-        /// written using its native model.
+        /// Serializes an Error response document using the
+        /// cppagent-compatible JSON surrogate. The <c>requestUri</c> and
+        /// <c>requestDocument</c> options describe the Request that failed.
         /// </summary>
         public FormatWriteResult Format(IErrorResponseDocument document, IEnumerable<KeyValuePair<string, string>> options = null)
         {
@@ -119,7 +120,11 @@ namespace MTConnect.Formatters
             var jsonOptions = indentOutput ? JsonFunctions.SharedIndentOptions : JsonFunctions.SharedDefaultOptions;
 
             var outputStream = new MemoryStream();
-            JsonSerializer.Serialize(outputStream, document, jsonOptions);
+            var errorDocument = new JsonErrorResponseDocument(
+                document,
+                GetFormatterOption<string>(options, "requestUri"),
+                GetFormatterOption<string>(options, "requestDocument"));
+            JsonSerializer.Serialize(outputStream, errorDocument, jsonOptions);
             if (outputStream != null && outputStream.Length > 0)
             {
                 return FormatWriteResult.Successful(outputStream, ContentType);
@@ -170,12 +175,13 @@ namespace MTConnect.Formatters
 
         /// <summary>
         /// Deserializes an Error response document from a JSON stream using
-        /// the native error model.
+        /// the cppagent-compatible JSON surrogate. Not successful when the
+        /// content is some other kind of document.
         /// </summary>
         public FormatReadResult<IErrorResponseDocument> CreateErrorResponseDocument(Stream content, IEnumerable<KeyValuePair<string, string>> options = null)
         {
             // Read Document
-            var document = JsonSerializer.Deserialize<ErrorResponseDocument>(content);
+            var document = JsonSerializer.Deserialize<JsonErrorResponseDocument>(content)?.ToErrorDocument();
             var success = document != null;
 
             return new FormatReadResult<IErrorResponseDocument>(document, success);

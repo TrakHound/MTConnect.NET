@@ -755,15 +755,24 @@ namespace MTConnect.Agents
         {
             var version = mtconnectVersion != null ? mtconnectVersion : MTConnectVersion;
 
-            return new MTConnectErrorHeader
+            var header = new MTConnectErrorHeader
             {
+                BufferSize = _observationBuffer.BufferSize,
                 AssetBufferSize = _assetBuffer.BufferSize,
+                AssetCount = _assetBuffer.AssetCount,
                 CreationTime = DateTime.UtcNow,
+                DeviceModelChangeTime = DeviceModelChangeTime.ToString("o"),
                 InstanceId = InstanceId,
                 Sender = Sender,
                 Version = FormatHeaderVersion(version),
                 TestIndicator = false
             };
+
+            if (version < MTConnectVersions.Version17) header.DeviceModelChangeTime = null;
+            if (version < MTConnectVersions.Version12) header.AssetBufferSize = 0;
+            if (version < MTConnectVersions.Version12) header.AssetCount = 0;
+
+            return header;
         }
 
         // Memoizes the formatted Header.version string per configured
@@ -1493,6 +1502,10 @@ namespace MTConnect.Agents
                                 {
                                     AddObservation(deviceUuid, assetRemoved.Id, ValueKeys.Result, asset.AssetId, ts);
                                 }
+
+                                // Stop AssetChanged / AssetAdded pointing at the removed Asset
+                                ClearAssetObservation(device, device.DataItems.FirstOrDefault(o => o.Type == AssetChangedDataItem.TypeId), asset, ts);
+                                ClearAssetObservation(device, device.DataItems.FirstOrDefault(o => o.Type == AssetAddedDataItem.TypeId), asset, ts);
                             }
                         }
 
@@ -1559,6 +1572,10 @@ namespace MTConnect.Agents
                                             {
                                                 AddObservation(deviceUuid, assetRemoved.Id, ValueKeys.Result, asset.AssetId, ts);
                                             }
+
+                                            // Stop AssetChanged / AssetAdded pointing at the removed Asset
+                                            ClearAssetObservation(device, device.DataItems.FirstOrDefault(o => o.Type == AssetChangedDataItem.TypeId), asset, ts);
+                                            ClearAssetObservation(device, device.DataItems.FirstOrDefault(o => o.Type == AssetAddedDataItem.TypeId), asset, ts);
                                         }
 
                                         // Update Asset Count
@@ -1609,6 +1626,10 @@ namespace MTConnect.Agents
                             assetChangedObservation.Timestamp = asset.Timestamp.ToUnixTime();
                             AddObservation(asset.DeviceUuid, assetChangedObservation);
                         }
+
+                        // Stop AssetChanged / AssetAdded pointing at the removed Asset
+                        ClearAssetObservation(device, device.DataItems.FirstOrDefault(o => o.Type == AssetChangedDataItem.TypeId), asset, asset.Timestamp.ToUnixTime());
+                        ClearAssetObservation(device, device.DataItems.FirstOrDefault(o => o.Type == AssetAddedDataItem.TypeId), asset, asset.Timestamp.ToUnixTime());
                     }
 
                     // Update Asset Count

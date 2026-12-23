@@ -62,6 +62,22 @@ namespace MTConnect.Tests.XML
             Assert.That(device.GetDataItems().Select(o => o.Id), Does.Contain("avail"));
         }
 
+        /// <summary>
+        /// The document's MTConnect version is taken from its namespace for every 2.x release,
+        /// including 2.6 to 2.8 (2.6 and 2.7 used to read as version 0.0).
+        /// </summary>
+        [TestCase("urn:mtconnect.org:MTConnectDevices:2.5", 2, 5)]
+        [TestCase("urn:mtconnect.org:MTConnectDevices:2.6", 2, 6)]
+        [TestCase("urn:mtconnect.org:MTConnectDevices:2.7", 2, 7)]
+        [TestCase("urn:mtconnect.org:MTConnectDevices:2.8", 2, 8)]
+        public void Devices_document_version_is_read_from_the_namespace(string ns, int major, int minor)
+        {
+            var document = XmlDevicesResponseDocument.FromXml(Encoding.UTF8.GetBytes(Devices(ns)));
+
+            Assert.That(document, Is.Not.Null);
+            Assert.That(document.Version, Is.EqualTo(new System.Version(major, minor)));
+        }
+
         /// <summary>A prefixed document (every element in the namespace through a prefix) is read too.</summary>
         [Test]
         public void Devices_document_is_read_with_a_prefixed_namespace()

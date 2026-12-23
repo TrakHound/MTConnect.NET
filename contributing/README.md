@@ -8,7 +8,7 @@ Start with [`CONTRIBUTING.md`](../CONTRIBUTING.md) for the checks to run before 
 
 - [Testing overview](testing.md)
 - [CI workflows and local test harness](testing/workflows.md)
-- [MTConnect v2.6 compliance matrix](testing/v2-6.md) and [v2.7 compliance matrix](testing/v2-7.md)
+- [MTConnect v2.6 compliance matrix](testing/v2-6.md), [v2.7 compliance matrix](testing/v2-7.md) and [v2.8 compliance matrix](testing/v2-8.md)
 - [Compliance test harness](compliance/test-harness.md)
 - [Spec sources and cross-references](compliance/spec-cross-references.md)
 

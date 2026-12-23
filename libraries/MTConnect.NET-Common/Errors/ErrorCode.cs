@@ -57,6 +57,21 @@ namespace MTConnect.Errors
         /// <summary>
         /// An asset ID cannot be located.
         /// </summary>
-        ASSET_NOT_FOUND
+        ASSET_NOT_FOUND,
+
+        /// <summary>
+        /// The Agent experienced an error while processing a query parameter or query.
+        /// </summary>
+        QUERY_ERROR,
+
+        /// <summary>
+        /// The value of a query parameter in the Request is not valid (v2.6 and later).
+        /// </summary>
+        INVALID_PARAMETER_VALUE,
+
+        /// <summary>
+        /// The Request has a query parameter the Agent does not recognize (v2.6 and later).
+        /// </summary>
+        INVALID_QUERY_PARAMETER
     }
 }
