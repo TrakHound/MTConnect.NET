@@ -95,6 +95,38 @@ namespace MTConnect.Tests.AgentModule.MqttRelay
             }));
         }
 
+        /// <summary>Pins the behaviour expressed by the test name: nothing is started after a failure, and what was in flight is reported.</summary>
+        [Test]
+        public async Task PublishInOrder_stops_starting_items_after_a_failure()
+        {
+            var queue = new MqttPublishQueue<int>(100, 2);
+            var completed = new List<int>();
+
+            var result = await queue.PublishInOrderAsync(new List<int> { 0, 1, 2, 3, 4, 5 }, i => Task.FromResult(i != 1), (i, success) => completed.Add(i), true);
+
+            Assert.That(result, Is.False);
+            Assert.That(completed, Is.EqualTo(new[] { 0, 1, 2 }));
+        }
+
+        /// <summary>Pins the behaviour expressed by the test name: waking an empty queue runs idle.</summary>
+        [Test]
+        public async Task Wake_runs_idle_without_an_item()
+        {
+            var queue = new MqttPublishQueue<int>(100, 2);
+            var idleCount = 0;
+
+            using (var cts = new CancellationTokenSource())
+            {
+                var run = queue.RunAsync(i => Task.FromResult(true), null, () => { Interlocked.Increment(ref idleCount); return Task.CompletedTask; }, 10, cts.Token);
+
+                queue.Wake();
+                WaitUntil(() => Volatile.Read(ref idleCount) == 1);
+
+                cts.Cancel();
+                await run;
+            }
+        }
+
         /// <summary>Pins the behaviour expressed by the test name: enqueue fails once the queue is at capacity.</summary>
         [Test]
         public void TryEnqueue_rejects_items_when_full()

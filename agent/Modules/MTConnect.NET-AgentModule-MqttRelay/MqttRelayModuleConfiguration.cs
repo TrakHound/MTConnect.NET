@@ -22,7 +22,7 @@ namespace MTConnect.Configurations
         public int Port { get; set; }
 
         /// <summary>
-        /// The timeout (in milliseconds) to use for connection and read/write
+        /// The timeout (in milliseconds) to use for connection and read/write, and for the broker to acknowledge each message
         /// </summary>
         public int Timeout { get; set; }
 
@@ -104,6 +104,24 @@ namespace MTConnect.Configurations
         /// </summary>
         public bool DurableRelay { get; set; } = false;
 
+        /// <summary>
+        /// Sets whether buffered observations are sent with the MQTT retain flag. When false, only the
+        /// current value of each DataItem is retained, and it is sent after the buffered observations.
+        /// Only applies when DurableRelay is true
+        /// </summary>
+        public bool DurableRelayRetain { get; set; }
+
+        /// <summary>
+        /// The maximum number of messages to publish per second. 0 = Unlimited
+        /// </summary>
+        public int MaxMessagesPerSecond { get; set; }
+
+        /// <summary>
+        /// The maximum number of observations that can be waiting for the broker to acknowledge them.
+        /// Only applies when TopicStructure is Entity
+        /// </summary>
+        public int MaxInFlight { get; set; }
+
 
         /// <summary>
         /// Initialises a new instance with the bundled defaults
@@ -114,7 +132,10 @@ namespace MTConnect.Configurations
         /// <c>TopicStructure = Document</c>,
         /// <c>DocumentFormat = "json-cppAgent"</c>,
         /// <c>CurrentInterval = 5000 ms</c>,
-        /// <c>SampleInterval = 500 ms</c>). YAML / JSON values override
+        /// <c>SampleInterval = 500 ms</c>,
+        /// <c>DurableRelayRetain = true</c>,
+        /// <c>MaxMessagesPerSecond = 0</c> (unlimited),
+        /// <c>MaxInFlight = 64</c>). YAML / JSON values override
         /// the defaults.
         /// </summary>
         public MqttRelayModuleConfiguration()
@@ -130,6 +151,10 @@ namespace MTConnect.Configurations
 
             CurrentInterval = 5000;
             SampleInterval = 500;
+
+            DurableRelayRetain = true;
+            MaxMessagesPerSecond = 0;
+            MaxInFlight = 64;
         }
     }
 }

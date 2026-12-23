@@ -16,6 +16,7 @@ using MTConnect.Observations.Output;
 using MTConnect.Streams.Output;
 using MTConnect.Mqtt;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -76,20 +77,42 @@ namespace MTConnect
         // Entity-mode publishing: observation events only enqueue; a single consumer publishes
         // with a bounded number of publishes in flight and records the last-sent sequence in order
         private const int PublishQueueCapacity = 100000;
-        private const int PublishMaxInFlight = 64;
         private const int PublishBatchSize = 1000;
         private const int CatchUpPageSize = 1000;
-        private readonly MqttPublishQueue<RelayItem> _publishQueue = new MqttPublishQueue<RelayItem>(PublishQueueCapacity, PublishMaxInFlight);
+        private readonly MqttPublishQueue<RelayItem> _publishQueue;
+        // Everything published on the connection goes through this, so the rate limit covers all of it
+        private readonly MqttPublisher _publisher;
         // Durable delivery state (open gap / sequences already delivered by catch-up)
         private readonly RelaySequenceTracker _sequenceTracker = new RelaySequenceTracker();
         private int _overflowLogged = 0;
 
+        // Paces attempts to resend after a failure while the broker stays connected
+        private static readonly TimeSpan RetryInitialDelay = TimeSpan.FromSeconds(1);
+        private static readonly TimeSpan RetryMaximumDelay = TimeSpan.FromSeconds(30);
+        private const int RetriesBeforeReconnect = 3;
+        private readonly RelayRetrySchedule _retry = new RelayRetrySchedule(RetryInitialDelay, RetryMaximumDelay);
+        private int _publishTimedOut = 0;
+
+        // Set when the current value of each DataItem still has to be published
+        private int _currentPending = 0;
+        // Highest sequence retained by the broker for each DataItem during this connection
+        private readonly ConcurrentDictionary<string, ulong> _retainedSequences = new ConcurrentDictionary<string, ulong>();
+
+        private static readonly TimeSpan PublishErrorLogInterval = TimeSpan.FromSeconds(10);
+        private readonly ThrottledLog _publishErrorLog;
+        private readonly ConcurrentDictionary<string, bool> _unformattable = new ConcurrentDictionary<string, bool>();
+
+        private enum RelayItemSource { Live, Buffered, Current }
+
         private sealed class RelayItem
         {
+            public RelayItemSource Source;
             public IObservation Observation;
             public List<IObservation> Conditions;
             public ulong Sequence;
+            public bool Retain = true;
             public bool Skipped;
+            public string Key;
         }
         private const string LastSentSequenceFileName = "mqttrelay_last_sent.seq";
 
@@ -109,6 +132,10 @@ namespace MTConnect
 
             _configuration = AgentApplicationConfiguration.GetConfiguration<MqttRelayModuleConfiguration>(configuration);
 
+            _publisher = new MqttPublisher(TimeSpan.FromMilliseconds(_configuration.Timeout), _configuration.MaxMessagesPerSecond);
+            _publishQueue = new MqttPublishQueue<RelayItem>(PublishQueueCapacity, _configuration.MaxInFlight);
+            _publishErrorLog = new ThrottledLog(message => Log(MTConnectLogLevel.Warning, message), PublishErrorLogInterval);
+
             switch (_configuration.TopicStructure)
             {
                 case MqttTopicStructure.Document:
@@ -124,6 +151,9 @@ namespace MTConnect
                 case MqttTopicStructure.Entity:
 
                     _entityServer = new MTConnectMqttEntityServer(_configuration.TopicPrefix, _configuration.DocumentFormat, _configuration.Qos);
+                    _entityServer.Publisher = _publisher;
+                    _entityServer.ClientError += EntityClientError;
+                    _entityServer.SendError += EntitySendError;
                     Agent.DeviceAdded += AgentDeviceAdded;
                     Agent.ObservationAdded += AgentObservationAdded;
                     Agent.AssetAdded += AgentAssetAdded;
@@ -372,21 +402,28 @@ namespace MTConnect
                         // Initialize Entity Server (if configured)
                         if (_entityServer != null)
                         {
-                            if (_configuration.DurableRelay)
+                            // Pause live publishing while the backlog is relayed
+                            await _publishQueue.Gate.WaitAsync(_stop.Token);
+                            try
                             {
-                                // Pause live publishing while the backlog is relayed
-                                await _publishQueue.Gate.WaitAsync(_stop.Token);
-                                try
-                                {
-                                    await RelayBufferedObservations();
-                                }
-                                finally
-                                {
-                                    _publishQueue.Gate.Release();
-                                }
+                                // What the broker retained before this connection is not known
+                                _retainedSequences.Clear();
+                                _retry.Reset();
+                                Interlocked.Exchange(ref _publishTimedOut, 0);
+
+                                if (_configuration.DurableRelay) await RelayBufferedObservations();
                             }
+                            finally
+                            {
+                                _publishQueue.Gate.Release();
+                            }
+
                             await PublishDevices();
-                            await PublishCurrentObservations();
+
+                            // The publish worker sends these, once any backlog has been relayed
+                            Interlocked.Exchange(ref _currentPending, 1);
+                            _publishQueue.Wake();
+
                             await PublishAssets();
                         }
 
@@ -472,7 +509,47 @@ namespace MTConnect
             }
         }
 
-        private async Task RelayBufferedObservations()
+        // Sends everything after the last-sent sequence. Returns false (and schedules a retry) when it
+        // could not all be sent. The caller must hold the publish gate.
+        private async Task<bool> RelayBufferedObservations()
+        {
+            var lastSentBefore = _lastSentSequencePersister.Read();
+            var success = false;
+
+            // Everything after the last-sent sequence is resent below, so a previous gap is covered.
+            // Cleared before the range is read so that a gap opened from here on is kept.
+            _sequenceTracker.ClearGap();
+
+            try
+            {
+                success = await RelayBufferedObservationsCore();
+            }
+            catch (Exception ex)
+            {
+                Log(MTConnectLogLevel.Warning, $"[MQTT Relay] Buffered observation relay error : {ex.Message}");
+            }
+
+            // Batch boundary: flush so a crash before the next timer tick does not lose this progress
+            FlushLastSentSequence();
+
+            var lastSent = _lastSentSequencePersister.Read();
+            if (lastSent > lastSentBefore) _retry.Progress();
+
+            if (!success)
+            {
+                _sequenceTracker.MarkGap();
+
+                if (!_stop.IsCancellationRequested)
+                {
+                    Log(MTConnectLogLevel.Warning, $"[MQTT Relay] Buffered observation relay stopped after Sequence {lastSent}; it will resume from there.");
+                    await ScheduleRetry();
+                }
+            }
+
+            return success;
+        }
+
+        private async Task<bool> RelayBufferedObservationsCore()
         {
             if (Agent is IMTConnectAgentBroker broker)
             {
@@ -500,31 +577,31 @@ namespace MTConnect
                 {
                     Log(MTConnectLogLevel.Information, $"[MQTT Relay] Relaying buffered observations from Sequence {from} to {to}");
 
-                    // Everything after this point is resent below, so a previous gap is covered
-                    _sequenceTracker.ClearGap();
-
                     // Page through the backlog instead of loading it all at once, publishing each
                     // page with a bounded number of publishes in flight
                     var sentCount = 0;
                     var pageFrom = from;
-                    while (pageFrom <= to && !_stop.IsCancellationRequested)
+                    while (pageFrom <= to)
                     {
+                        if (_stop.IsCancellationRequested) return false;
+
                         var pageTo = Math.Min(to, pageFrom + CatchUpPageSize - 1);
 
                         var doc = broker.GetDeviceStreamsResponseDocument(pageFrom, pageTo);
                         var items = new List<RelayItem>();
                         foreach (var obs in GetAllObservations(doc).OrderBy(o => o.Sequence))
                         {
-                            items.Add(new RelayItem { Observation = CloneAsObservation(obs), Sequence = obs.Sequence });
+                            items.Add(new RelayItem
+                            {
+                                Source = RelayItemSource.Buffered,
+                                Observation = CloneAsObservation(obs),
+                                Sequence = obs.Sequence,
+                                Retain = _configuration.DurableRelayRetain
+                            });
                         }
 
-                        var success = await _publishQueue.PublishInOrderAsync(items, PublishRelayItem, OnRelayItemPublished);
-                        if (!success)
-                        {
-                            _sequenceTracker.MarkGap();
-                            Log(MTConnectLogLevel.Warning, $"[MQTT Relay] Buffered observation relay stopped at Sequence {pageFrom}; it will resume on the next attempt.");
-                            break;
-                        }
+                        var success = await _publishQueue.PublishInOrderAsync(items, PublishRelayItem, OnRelayItemPublished, true);
+                        if (!success) return false;
 
                         sentCount += items.Count;
                         _sequenceTracker.SetCatchUpThrough(pageTo);
@@ -535,12 +612,6 @@ namespace MTConnect
                         pageFrom = pageTo + 1;
                     }
 
-                    // Batch boundary: the buffered relay just ran a
-                    // chunk of observations under DurableRelay; flush
-                    // the persister so a crash before the next timer
-                    // tick does not lose this batch's progress.
-                    FlushLastSentSequence();
-
                     Log(MTConnectLogLevel.Information, $"[MQTT Relay] Buffered observation relay complete. {sentCount} missed observations sent.");
                     var lastSentSnapshot = _lastSentSequencePersister.Read();
                     var unsent = broker.LastSequence > lastSentSnapshot ? broker.LastSequence - lastSentSnapshot : 0;
@@ -549,12 +620,57 @@ namespace MTConnect
                 }
                 else
                 {
-                    // Nothing after the last-sent sequence, so there is no gap left to cover
-                    _sequenceTracker.ClearGap();
-
                     Log(MTConnectLogLevel.Information, "[MQTT Relay] No buffered observations to relay.");
                 }
             }
+
+            return true;
+        }
+
+        // Wakes the publish worker for another attempt. Reconnects instead when the broker has repeatedly
+        // acknowledged nothing: it may be counting the unacknowledged messages against the connection, and
+        // MQTT only resends those on a new one
+        private async Task ScheduleRetry()
+        {
+            if (!_mqttClient.IsConnected) return; // Everything is sent again after reconnecting
+
+            var delay = _retry.Fail();
+            if (delay == null) return;
+
+            if (_retry.Failures >= RetriesBeforeReconnect && Interlocked.CompareExchange(ref _publishTimedOut, 0, 0) == 1)
+            {
+                Log(MTConnectLogLevel.Warning, "[MQTT Relay] The broker is not acknowledging messages; reconnecting.");
+                try
+                {
+                    await _mqttClient.DisconnectAsync(MqttClientDisconnectOptionsReason.NormalDisconnection);
+                }
+                catch (Exception ex)
+                {
+                    Log(MTConnectLogLevel.Warning, $"MQTT Relay Disconnect Error : {ex.Message}");
+                }
+                return;
+            }
+
+            Log(MTConnectLogLevel.Information, $"[MQTT Relay] Retrying in {delay.Value.TotalSeconds:0.#} seconds.");
+
+            // The margin allows for a timer that fires slightly early
+            var stopToken = _stop.Token;
+            _ = Task.Delay(delay.Value + TimeSpan.FromMilliseconds(50), stopToken)
+                .ContinueWith(_ => _publishQueue.Wake(), stopToken, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+        }
+
+        private void EntityClientError(object sender, Exception exception)
+        {
+            // Raised for each publish still waiting on the rate limit when the module stops
+            if (exception is OperationCanceledException) return;
+
+            if (exception is TimeoutException) Interlocked.Exchange(ref _publishTimedOut, 1);
+            _publishErrorLog.Write($"[MQTT Relay] Publish failed : {exception.Message}");
+        }
+
+        private void EntitySendError(object sender, string topic)
+        {
+            _publishErrorLog.Write($"[MQTT Relay] Publish failed : the broker rejected the message to Topic ({topic})");
         }
 
         private static string GetLastSentSequenceFilePath(IAgentApplicationConfiguration agentConfig = null)
@@ -658,7 +774,7 @@ namespace MTConnect
                         messageBuilder.WithPayload(formatResult.Content);
                         var message = messageBuilder.Build();
 
-                        var publishResult = await _mqttClient.PublishAsync(message);
+                        var publishResult = await _publisher.PublishAsync(_mqttClient, message, _stop.Token);
                         if (publishResult.IsSuccess)
                         {
                             Log(MTConnectLogLevel.Debug, $"Probe : Published to Topic ({topic})");
@@ -717,7 +833,7 @@ namespace MTConnect
 #endif
                     var message = messageBuilder.Build();
 
-                    var publishResult = await _mqttClient.PublishAsync(message);
+                    var publishResult = await _publisher.PublishAsync(_mqttClient, message);
                     if (publishResult.IsSuccess)
                     {
                         Log(MTConnectLogLevel.Debug, $"Agent Available : Published to Topic ({availableTopic})");
@@ -765,7 +881,7 @@ namespace MTConnect
 
                     try
                     {
-                        var publishResult = await _mqttClient.PublishAsync(message);
+                        var publishResult = await _publisher.PublishAsync(_mqttClient, message, _stop.Token);
                         if (publishResult.IsSuccess)
                         {
                             Log(MTConnectLogLevel.Debug, $"Current : Published to Topic ({topic})");
@@ -814,7 +930,7 @@ namespace MTConnect
 
                     try
                     {
-                        var publishResult = await _mqttClient.PublishAsync(message);
+                        var publishResult = await _publisher.PublishAsync(_mqttClient, message, _stop.Token);
                         if (publishResult.IsSuccess)
                         {
                             Log(MTConnectLogLevel.Debug, $"Sample : Published to Topic ({topic})");
@@ -865,7 +981,7 @@ namespace MTConnect
 
                         try
                         {
-                            var publishResult = await _mqttClient.PublishAsync(message);
+                            var publishResult = await _publisher.PublishAsync(_mqttClient, message, _stop.Token);
                             if (publishResult.IsSuccess)
                             {
                                 Log(MTConnectLogLevel.Debug, $"Asset : Published to Topic ({topic})");
@@ -900,48 +1016,41 @@ namespace MTConnect
             }
         }
 
-        private async Task PublishCurrentObservations()
+        // Queued behind the live observations, so these are sent in order with them and one that a newer
+        // observation has already replaced is skipped
+        private void EnqueueCurrentObservations()
         {
-            if (_entityServer != null)
-            {
-                var observations = Agent.GetCurrentObservations();
-                await PublishObservations(observations);
-            }
-        }
-
-        private async Task PublishObservations(IEnumerable<IObservationOutput> observations)
-        {
+            var observations = Agent.GetCurrentObservations();
             if (observations.IsNullOrEmpty()) return;
 
-            // Single-pass grouping keeps the publish hot path O(n) in
-            // the observation count; on large agents the catch-up after
-            // a reconnect therefore stays bounded.
-            foreach (var group in ObservationGrouper.GroupByDataItem(observations))
+            // DataItem IDs are only unique within a Device
+            foreach (var deviceObservations in observations.GroupBy(o => o.DeviceUuid))
             {
-                // Materialise each group's observations once: the
-                // condition path needs to enumerate twice (test the
-                // first item's category and rebuild every observation)
-                // and re-iterating the IGrouping would re-iterate the
-                // upstream source.
-                var groupObservations = group.ToList();
-                if (groupObservations.Count == 0) continue;
-
-                var first = groupObservations[0];
-
-                if (first.Category == DataItemCategory.CONDITION)
+                foreach (var group in ObservationGrouper.GroupByDataItem(deviceObservations))
                 {
-                    // Conditions have multiple observations
-                    var multipleObservations = new List<IObservation>(groupObservations.Count);
-                    foreach (var observation in groupObservations)
+                    var groupObservations = group.Select(o => (IObservation)CloneAsObservation(o)).ToList();
+                    if (groupObservations.Count == 0) continue;
+
+                    var item = new RelayItem { Source = RelayItemSource.Current };
+
+                    if (groupObservations[0].Category == DataItemCategory.CONDITION)
                     {
-                        multipleObservations.Add(CloneAsObservation(observation));
+                        // Conditions have multiple observations
+                        item.Conditions = groupObservations;
+                        item.Sequence = groupObservations.Max(o => o.Sequence);
+                    }
+                    else
+                    {
+                        item.Observation = groupObservations[0];
+                        item.Sequence = item.Observation.Sequence;
                     }
 
-                    await _entityServer.PublishObservations(_mqttClient, multipleObservations);
-                }
-                else
-                {
-                    await _entityServer.PublishObservation(_mqttClient, CloneAsObservation(first));
+                    if (!_publishQueue.TryEnqueue(item))
+                    {
+                        // Sent once the queue has been drained
+                        Interlocked.Exchange(ref _currentPending, 1);
+                        return;
+                    }
                 }
             }
         }
@@ -974,6 +1083,7 @@ namespace MTConnect
                 {
                     foreach (var asset in assets)
                     {
+                        if (!_mqttClient.IsConnected || _stop.IsCancellationRequested) return;
                         await _entityServer.PublishAsset(_mqttClient, asset);
                     }
                 }
@@ -1049,24 +1159,117 @@ namespace MTConnect
         {
             Interlocked.Increment(ref _handlerActiveCount);
 
-            // Already delivered by this session's catch-up
-            if (_configuration.DurableRelay && _sequenceTracker.IsDelivered(item.Sequence))
+            var observation = item.Conditions != null ? item.Conditions[0] : item.Observation;
+            item.Key = $"{observation.DataItem?.Device?.Uuid ?? observation.DeviceUuid}:{observation.DataItemId}";
+
+            if (IsNotNeeded(item))
             {
                 item.Skipped = true;
                 return true;
             }
 
-            MqttClientPublishResult result;
-            if (item.Conditions != null) result = await _entityServer.PublishObservations(_mqttClient, item.Conditions);
-            else result = await _entityServer.PublishObservation(_mqttClient, item.Observation);
+            var message = CreateMessage(item, out var unformattable);
+            if (message == null)
+            {
+                // Retrying would fail the same way and hold up everything behind it
+                if (unformattable) return true;
+                return false;
+            }
 
+            // Recorded before sending, so an older value is never sent after this one
+            if (item.Retain)
+            {
+                // A buffered Condition replaces the retained set of active Conditions with a single one,
+                // so the current set has to be sent again
+                if (item.Source == RelayItemSource.Buffered && observation.Category == DataItemCategory.CONDITION) _retainedSequences.TryRemove(item.Key, out _);
+                else _retainedSequences[item.Key] = item.Sequence;
+            }
+
+            var result = await _entityServer.PublishMessage(_mqttClient, message, _stop.Token);
             return result != null && result.IsSuccess;
+        }
+
+        private bool IsNotNeeded(RelayItem item)
+        {
+            switch (item.Source)
+            {
+                // Already replaced by, or the same as, what was sent during this connection
+                case RelayItemSource.Current:
+                    return _retainedSequences.TryGetValue(item.Key, out var retained) && retained >= item.Sequence;
+
+                // Already delivered by this session's catch-up, or will be sent by the next one
+                case RelayItemSource.Live:
+                    return _configuration.DurableRelay && (_sequenceTracker.IsDelivered(item.Sequence) || _sequenceTracker.HasGap);
+
+                default: return false;
+            }
+        }
+
+        private MqttApplicationMessage CreateMessage(RelayItem item, out bool unformattable)
+        {
+            MqttApplicationMessage message = null;
+            var reason = $"it could not be formatted as \"{_configuration.DocumentFormat}\"";
+
+            try
+            {
+                message = item.Conditions != null
+                    ? _entityServer.CreateMessage(item.Conditions, item.Retain)
+                    : _entityServer.CreateMessage(item.Observation, item.Retain);
+            }
+            catch (Exception ex)
+            {
+                reason = ex.Message;
+            }
+
+            unformattable = false;
+            if (message == null)
+            {
+                if (EntityFormatter.IsSupported(_configuration.DocumentFormat))
+                {
+                    unformattable = true;
+                    if (_unformattable.TryAdd(item.Key, true))
+                    {
+                        Log(MTConnectLogLevel.Warning, $"[MQTT Relay] Observation skipped for DataItem ({item.Key}) at Sequence {item.Sequence} : {reason}. Later ones for this DataItem are not logged.");
+                    }
+                }
+                else
+                {
+                    // Nothing can be sent until the configuration is corrected, so nothing is skipped
+                    _publishErrorLog.Write($"[MQTT Relay] Configuration Error : documentFormat \"{_configuration.DocumentFormat}\" is not supported");
+                }
+            }
+
+            return message;
         }
 
         // Called in enqueue order for every published item
         private void OnRelayItemPublished(RelayItem item, bool success)
         {
             Interlocked.Decrement(ref _handlerActiveCount);
+
+            if (success)
+            {
+                if (!item.Skipped) Interlocked.Exchange(ref _publishTimedOut, 0);
+            }
+            else if (item.Retain)
+            {
+                // Forget the sequence, unless a newer observation has been sent since
+                ((ICollection<KeyValuePair<string, ulong>>)_retainedSequences).Remove(new KeyValuePair<string, ulong>(item.Key, item.Sequence));
+            }
+
+            if (item.Source == RelayItemSource.Current)
+            {
+                if (!success)
+                {
+                    Interlocked.Exchange(ref _currentPending, 1);
+                    _ = ScheduleRetry();
+                }
+                else if (!item.Skipped)
+                {
+                    _retry.Progress();
+                }
+                return;
+            }
 
             if (!_configuration.DurableRelay) return;
 
@@ -1079,15 +1282,25 @@ namespace MTConnect
         // Runs (holding the publish gate) whenever the publish queue is drained
         private async Task OnPublishQueueIdle()
         {
-            if (_configuration.DurableRelay && _mqttClient.IsConnected && _sequenceTracker.HasGap)
+            if (!_mqttClient.IsConnected || _stop.IsCancellationRequested || !_retry.IsDue) return;
+
+            if (_configuration.DurableRelay && _sequenceTracker.HasGap)
+            {
+                if (!await RelayBufferedObservations()) return;
+
+                // Restores what those observations did not retain. Values that are already retained are skipped
+                Interlocked.Exchange(ref _currentPending, 1);
+            }
+
+            if (Interlocked.Exchange(ref _currentPending, 0) == 1)
             {
                 try
                 {
-                    await RelayBufferedObservations();
+                    EnqueueCurrentObservations();
                 }
                 catch (Exception ex)
                 {
-                    Log(MTConnectLogLevel.Warning, $"[MQTT Relay] Buffered observation relay error : {ex.Message}");
+                    Log(MTConnectLogLevel.Warning, $"[MQTT Relay] Current observation relay error : {ex.Message}");
                 }
             }
         }
