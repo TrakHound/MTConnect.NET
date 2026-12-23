@@ -18,6 +18,8 @@ namespace MTConnect.Devices
             switch (units)
             {
                 case NativeUnits.BAR: return "bar";
+                case NativeUnits.COUNT_PER_MILLION: return "ppm";
+                case NativeUnits.COUNT_PER_TRILLION: return "ppt";
                 case NativeUnits.DEGREE_PER_MINUTE: return "°/min";
                 case NativeUnits.FAHRENHEIT: return "°F";
                 case NativeUnits.FOOT: return "ft";

@@ -35,6 +35,7 @@ namespace MTConnect.Devices
                 case Units.JOULE: return "J";
                 case Units.KILOGRAM: return "Kg";
                 case Units.LITER: return "L";
+                case Units.METER: return "m";
                 case Units.MICRO_RADIAN: return "μrad";
                 case Units.MILLIGRAM: return "mg";
                 case Units.MILLIGRAM_PER_CUBIC_MILLIMETER: return "mg/mm^3";
