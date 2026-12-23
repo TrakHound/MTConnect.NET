@@ -41,6 +41,7 @@
 		<PackageVersion Include="coverlet.collector" Version="6.0.4" />
 		<PackageVersion Include="DeepEqual" Version="4.2.1" />
 		<PackageVersion Include="Divergic.Logging.Xunit" Version="4.2.0" />
+		<PackageVersion Include="JsonSchema.Net" Version="7.3.4" />
 		<PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
 		<PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
 		<PackageVersion Include="NUnit" Version="3.14.0" />
