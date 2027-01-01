@@ -12,7 +12,7 @@ using YamlDotNet.Serialization.NamingConventions;
 namespace MTConnect.Configurations
 {
     /// <summary>
-    /// Configuration for an MTConnect Http Agent Application
+    /// Configuration for an MTConnect Adapter Application
     /// </summary>
     public class AdapterApplicationConfiguration : IAdapterApplicationConfiguration
     {
