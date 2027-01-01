@@ -77,7 +77,7 @@ namespace MTConnect.Devices.Xml
                 if (controlLimits.UpperLimit != null)
                 {
                     writer.WriteStartElement("UpperLimit");
-                    writer.WriteString(controlLimits.UpperLimit.ToString());
+                    writer.WriteString(XmlConvert.ToString(controlLimits.UpperLimit.Value));
                     writer.WriteEndElement();
                 }
 
@@ -85,7 +85,7 @@ namespace MTConnect.Devices.Xml
                 if (controlLimits.UpperWarning != null)
                 {
                     writer.WriteStartElement("UpperWarning");
-                    writer.WriteString(controlLimits.UpperWarning.ToString());
+                    writer.WriteString(XmlConvert.ToString(controlLimits.UpperWarning.Value));
                     writer.WriteEndElement();
                 }
 
@@ -93,7 +93,7 @@ namespace MTConnect.Devices.Xml
                 if (controlLimits.Nominal != null)
                 {
                     writer.WriteStartElement("Nominal");
-                    writer.WriteString(controlLimits.Nominal.ToString());
+                    writer.WriteString(XmlConvert.ToString(controlLimits.Nominal.Value));
                     writer.WriteEndElement();
                 }
 
@@ -101,7 +101,7 @@ namespace MTConnect.Devices.Xml
                 if (controlLimits.LowerLimit != null)
                 {
                     writer.WriteStartElement("LowerLimit");
-                    writer.WriteString(controlLimits.LowerLimit.ToString());
+                    writer.WriteString(XmlConvert.ToString(controlLimits.LowerLimit.Value));
                     writer.WriteEndElement();
                 }
 
@@ -109,7 +109,7 @@ namespace MTConnect.Devices.Xml
                 if (controlLimits.LowerWarning != null)
                 {
                     writer.WriteStartElement("LowerWarning");
-                    writer.WriteString(controlLimits.LowerWarning.ToString());
+                    writer.WriteString(XmlConvert.ToString(controlLimits.LowerWarning.Value));
                     writer.WriteEndElement();
                 }
 

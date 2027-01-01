@@ -128,7 +128,7 @@ namespace MTConnect.Devices.Xml
                 if (!string.IsNullOrEmpty(specification.Name)) writer.WriteAttributeString("name", specification.Name);
                 if (!string.IsNullOrEmpty(specification.Type)) writer.WriteAttributeString("type", specification.Type);
                 if (!string.IsNullOrEmpty(specification.SubType)) writer.WriteAttributeString("subType", specification.SubType);
-                if (!string.IsNullOrEmpty(specification.DataItemIdRef)) writer.WriteAttributeString("dataItemRef", specification.DataItemIdRef);
+                if (!string.IsNullOrEmpty(specification.DataItemIdRef)) writer.WriteAttributeString("dataItemIdRef", specification.DataItemIdRef);
                 if (!string.IsNullOrEmpty(specification.Units)) writer.WriteAttributeString("units", specification.Units);
                 if (!string.IsNullOrEmpty(specification.CompositionIdRef)) writer.WriteAttributeString("compositionIdRef", specification.CompositionIdRef);
                 if (!string.IsNullOrEmpty(specification.CoordinateSystemIdRef)) writer.WriteAttributeString("coordinateSystemIdRef", specification.CoordinateSystemIdRef);
@@ -148,7 +148,7 @@ namespace MTConnect.Devices.Xml
                 if (specification.Maximum != null)
                 {
                     writer.WriteStartElement("Maximum");
-                    writer.WriteString(specification.Maximum.ToString());
+                    writer.WriteString(XmlConvert.ToString(specification.Maximum.Value));
                     writer.WriteEndElement();
                 }
 
@@ -156,7 +156,7 @@ namespace MTConnect.Devices.Xml
                 if (specification.UpperLimit != null)
                 {
                     writer.WriteStartElement("UpperLimit");
-                    writer.WriteString(specification.UpperLimit.ToString());
+                    writer.WriteString(XmlConvert.ToString(specification.UpperLimit.Value));
                     writer.WriteEndElement();
                 }
 
@@ -164,7 +164,7 @@ namespace MTConnect.Devices.Xml
                 if (specification.UpperWarning != null)
                 {
                     writer.WriteStartElement("UpperWarning");
-                    writer.WriteString(specification.UpperWarning.ToString());
+                    writer.WriteString(XmlConvert.ToString(specification.UpperWarning.Value));
                     writer.WriteEndElement();
                 }
 
@@ -172,7 +172,7 @@ namespace MTConnect.Devices.Xml
                 if (specification.Nominal != null)
                 {
                     writer.WriteStartElement("Nominal");
-                    writer.WriteString(specification.Nominal.ToString());
+                    writer.WriteString(XmlConvert.ToString(specification.Nominal.Value));
                     writer.WriteEndElement();
                 }
 
@@ -180,7 +180,7 @@ namespace MTConnect.Devices.Xml
                 if (specification.LowerLimit != null)
                 {
                     writer.WriteStartElement("LowerLimit");
-                    writer.WriteString(specification.LowerLimit.ToString());
+                    writer.WriteString(XmlConvert.ToString(specification.LowerLimit.Value));
                     writer.WriteEndElement();
                 }
 
@@ -188,7 +188,7 @@ namespace MTConnect.Devices.Xml
                 if (specification.LowerWarning != null)
                 {
                     writer.WriteStartElement("LowerWarning");
-                    writer.WriteString(specification.LowerWarning.ToString());
+                    writer.WriteString(XmlConvert.ToString(specification.LowerWarning.Value));
                     writer.WriteEndElement();
                 }
 
@@ -196,7 +196,7 @@ namespace MTConnect.Devices.Xml
                 if (specification.Minimum != null)
                 {
                     writer.WriteStartElement("Minimum");
-                    writer.WriteString(specification.Minimum.ToString());
+                    writer.WriteString(XmlConvert.ToString(specification.Minimum.Value));
                     writer.WriteEndElement();
                 }
             }
@@ -212,28 +212,13 @@ namespace MTConnect.Devices.Xml
             if (specification != null)
             {
                 // Write Control Limits
-                if (specification.ControlLimits != null)
-                {
-                    writer.WriteStartElement("ControlLimits");
-                    XmlControlLimits.WriteXml(writer, specification.ControlLimits);
-                    writer.WriteEndElement();
-                }
+                XmlControlLimits.WriteXml(writer, specification.ControlLimits);
 
                 // Write Specification Limits
-                if (specification.SpecificationLimits != null)
-                {
-                    writer.WriteStartElement("SpecificationLimits");
-                    XmlSpecificationLimits.WriteXml(writer, specification.SpecificationLimits);
-                    writer.WriteEndElement();
-                }
+                XmlSpecificationLimits.WriteXml(writer, specification.SpecificationLimits);
 
                 // Write Alarm Limits
-                if (specification.AlarmLimits != null)
-                {
-                    writer.WriteStartElement("AlarmLimits");
-                    XmlAlarmLimits.WriteXml(writer, specification.AlarmLimits);
-                    writer.WriteEndElement();
-                }
+                XmlAlarmLimits.WriteXml(writer, specification.AlarmLimits);
             }
         }
     }

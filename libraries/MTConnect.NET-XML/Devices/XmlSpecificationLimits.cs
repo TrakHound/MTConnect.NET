@@ -58,13 +58,13 @@ namespace MTConnect.Devices.Xml
         {
             if (specificationLimits != null)
             {
-                writer.WriteStartElement("ControlLimits");
+                writer.WriteStartElement("SpecificationLimits");
 
                 // Write Upper Limit
                 if (specificationLimits.UpperLimit != null)
                 {
                     writer.WriteStartElement("UpperLimit");
-                    writer.WriteString(specificationLimits.UpperLimit.ToString());
+                    writer.WriteString(XmlConvert.ToString(specificationLimits.UpperLimit.Value));
                     writer.WriteEndElement();
                 }
 
@@ -72,7 +72,7 @@ namespace MTConnect.Devices.Xml
                 if (specificationLimits.Nominal != null)
                 {
                     writer.WriteStartElement("Nominal");
-                    writer.WriteString(specificationLimits.Nominal.ToString());
+                    writer.WriteString(XmlConvert.ToString(specificationLimits.Nominal.Value));
                     writer.WriteEndElement();
                 }
 
@@ -80,7 +80,7 @@ namespace MTConnect.Devices.Xml
                 if (specificationLimits.LowerLimit != null)
                 {
                     writer.WriteStartElement("LowerLimit");
-                    writer.WriteString(specificationLimits.LowerLimit.ToString());
+                    writer.WriteString(XmlConvert.ToString(specificationLimits.LowerLimit.Value));
                     writer.WriteEndElement();
                 }
 
