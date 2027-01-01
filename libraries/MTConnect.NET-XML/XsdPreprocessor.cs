@@ -143,16 +143,20 @@ namespace MTConnect
             XName extensionName = XName.Get("extension", XsdNamespace);
             XName restrictionName = XName.Get("restriction", XsdNamespace);
 
-            // XSD 1.1 §3.8 allows xs:all directly inside an xs:extension /
-            // xs:restriction derivation. XSD 1.0 forbids it and the BCL
-            // reader rejects with "'all' is not the only particle in a
-            // group, or is being used as an extension." Rewrite those
-            // xs:all groups to xs:sequence. Sequence is order-sensitive
-            // where all is not, so the resulting schema is more restrictive
-            // than the 1.1 original — acceptable for load-time validation
-            // of the 1.0-compatible subset.
+            // XSD 1.0 allows xs:all inside an xs:extension only when it ends
+            // up as the type's whole content model; otherwise the BCL reader
+            // rejects it with "'all' is not the only particle in a group, or
+            // is being used as an extension." Keep the xs:all groups it
+            // accepts, so their children stay valid in any order, and rewrite
+            // the rest to xs:sequence. Sequence is order-sensitive where all
+            // is not, so those types are more restrictive than the 1.1
+            // original. xs:all inside xs:restriction (not used by any
+            // published MTConnect XSD) is always rewritten.
+            var typesExtendedWithContent = GetTypesExtendedWithContent(doc);
             var allInsideDerivation = doc.Descendants(allName)
-                .Where(a => a.Parent != null && (a.Parent.Name == extensionName || a.Parent.Name == restrictionName))
+                .Where(a => a.Parent != null
+                    && (a.Parent.Name == restrictionName
+                        || (a.Parent.Name == extensionName && !CanKeepAllInExtension(a, typesExtendedWithContent))))
                 .ToList();
             foreach (var allGroup in allInsideDerivation)
             {
@@ -200,6 +204,87 @@ namespace MTConnect
         {
             if (xsdSourceXmls == null) throw new ArgumentNullException(nameof(xsdSourceXmls));
             return xsdSourceXmls.Select(StripXsd11Constructs);
+        }
+
+        // True when XSD 1.0 accepts the xs:all group inside its xs:extension: every particle is an element that
+        // occurs at most once, no ancestor type has content, and no descendant type adds content after it.
+        private static bool CanKeepAllInExtension(XElement allGroup, HashSet<XElement> typesExtendedWithContent)
+        {
+            if (allGroup.Elements(XName.Get("any", XsdNamespace)).Any()) return false;
+
+            // Clamping maxOccurs to 1 would reject repeated elements, which a sequence still accepts
+            if (allGroup.Elements(XName.Get("element", XsdNamespace))
+                .Select(e => e.Attribute("maxOccurs"))
+                .Any(o => o != null && !IsZeroOrOne(o.Value))) return false;
+
+            var type = allGroup.Ancestors(XName.Get("complexType", XsdNamespace)).FirstOrDefault();
+            if (type == null || typesExtendedWithContent.Contains(type)) return false;
+
+            return TryGetAncestorTypes(type, out var ancestors) && !ancestors.Any(HasOwnContent);
+        }
+
+        // The types that another type in the schema extends, directly or indirectly, with content of its own
+        private static HashSet<XElement> GetTypesExtendedWithContent(XDocument doc)
+        {
+            var types = new HashSet<XElement>();
+            foreach (var type in doc.Descendants(XName.Get("complexType", XsdNamespace)))
+            {
+                if (GetDerivation(type)?.Name.LocalName == "extension" && HasOwnContent(type))
+                {
+                    TryGetAncestorTypes(type, out var ancestors);
+                    types.UnionWith(ancestors);
+                }
+            }
+            return types;
+        }
+
+        // Walks the base types of a complexType. Returns false when the chain leaves this schema document
+        // (or is circular), in which case the content of the remaining ancestors is unknown.
+        private static bool TryGetAncestorTypes(XElement type, out List<XElement> ancestors)
+        {
+            ancestors = new List<XElement>();
+
+            for (var derivation = GetDerivation(type); derivation != null; derivation = GetDerivation(type))
+            {
+                type = FindBaseType(derivation);
+                if (type == null || ancestors.Contains(type)) return false;
+                ancestors.Add(type);
+            }
+
+            return true;
+        }
+
+        // The xs:extension / xs:restriction a complexType is defined by, or null when it has no explicit base
+        private static XElement GetDerivation(XElement type)
+        {
+            return type.Elements()
+                .Where(e => e.Name == XName.Get("complexContent", XsdNamespace) || e.Name == XName.Get("simpleContent", XsdNamespace))
+                .Elements()
+                .FirstOrDefault(e => e.Name == XName.Get("extension", XsdNamespace) || e.Name == XName.Get("restriction", XsdNamespace));
+        }
+
+        private static XElement FindBaseType(XElement derivation)
+        {
+            var qualifiedName = ((string)derivation.Attribute("base") ?? string.Empty).Trim();
+            var separator = qualifiedName.IndexOf(':');
+            var name = qualifiedName.Substring(separator + 1);
+            var baseNamespace = separator < 0
+                ? derivation.GetDefaultNamespace()
+                : derivation.GetNamespaceOfPrefix(qualifiedName.Substring(0, separator));
+
+            var schema = derivation.Document.Root;
+            if (baseNamespace == null || baseNamespace.NamespaceName != ((string)schema.Attribute("targetNamespace") ?? string.Empty)) return null;
+
+            return schema.Elements(XName.Get("complexType", XsdNamespace))
+                .FirstOrDefault(t => (string)t.Attribute("name") == name);
+        }
+
+        // True when the complexType itself declares a content model, apart from anything it inherits
+        private static bool HasOwnContent(XElement type)
+        {
+            return (GetDerivation(type) ?? type).Elements()
+                .Any(e => e.Name.NamespaceName == XsdNamespace
+                    && (e.Name.LocalName == "all" || e.Name.LocalName == "sequence" || e.Name.LocalName == "choice" || e.Name.LocalName == "group"));
         }
 
         private static bool IsZeroOrOne(string maxOccurs)
