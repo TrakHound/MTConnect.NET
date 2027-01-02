@@ -151,9 +151,10 @@ namespace MTConnect.Formatters
 
 
         /// <summary>
-        /// Deserializes a single device from JSON via the
-        /// <see cref="JsonDeviceContainer"/> envelope and reconstructs the
-        /// strongly-typed model.
+        /// Deserializes a single device from JSON, either wrapped in the
+        /// <see cref="JsonDeviceContainer"/> envelope or as the bare
+        /// <see cref="JsonDevice"/> that <c>Format</c> writes, and
+        /// reconstructs the strongly-typed model.
         /// </summary>
         public FormatReadResult<IDevice> CreateDevice(Stream content, IEnumerable<KeyValuePair<string, string>> options = null)
         {
@@ -163,8 +164,19 @@ namespace MTConnect.Formatters
 
             try
             {
-                var jsonEntity = JsonSerializer.Deserialize<JsonDeviceContainer>(content);
-                var entity = jsonEntity.ToDevice();
+                IDevice entity;
+                using (var document = JsonDocument.Parse(content))
+                {
+                    entity = document.RootElement.Deserialize<JsonDeviceContainer>()?.ToDevice();
+
+                    // Without an id or uuid it is some other JSON, which would read as an empty device
+                    if (entity == null)
+                    {
+                        var jsonDevice = document.RootElement.Deserialize<JsonDevice>();
+                        if (jsonDevice?.Id != null || jsonDevice?.Uuid != null) entity = jsonDevice.ToDevice();
+                    }
+                }
+
                 var success = entity != null;
 
                 return new FormatReadResult<IDevice>(entity, success, messages, warnings, errors);

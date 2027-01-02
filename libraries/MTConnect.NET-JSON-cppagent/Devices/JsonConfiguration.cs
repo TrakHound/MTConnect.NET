@@ -128,18 +128,16 @@ namespace MTConnect.Devices.Json
                     var specifications = new JsonSpecificationContainer();
                     foreach (var specification in configuration.Specifications)
                     {
-                        // Specification
-                        if (typeof(ISpecification).IsAssignableFrom(specification.GetType()))
-                        {
-                            if (specifications.Specifications == null) specifications.Specifications = new List<JsonSpecification>();
-                            specifications.Specifications.Add(new JsonSpecification((ISpecification)specification));
-                        }
-
-                        // ProcessSpecification
-                        if (typeof(IProcessSpecification).IsAssignableFrom(specification.GetType()))
+                        // IProcessSpecification extends ISpecification, so it is checked first
+                        if (specification is IProcessSpecification processSpecification)
                         {
                             if (specifications.ProcessSpecifications == null) specifications.ProcessSpecifications = new List<JsonProcessSpecification>();
-                            specifications.ProcessSpecifications.Add(new JsonProcessSpecification((IProcessSpecification)specification));
+                            specifications.ProcessSpecifications.Add(new JsonProcessSpecification(processSpecification));
+                        }
+                        else
+                        {
+                            if (specifications.Specifications == null) specifications.Specifications = new List<JsonSpecification>();
+                            specifications.Specifications.Add(new JsonSpecification(specification));
                         }
                     }
                     Specifications = specifications;

@@ -53,7 +53,17 @@ namespace MTConnect.Tests.XML.TestHelpers
             return Path.Combine(schemaDir, fileName);
         }
 
-        public static IReadOnlyList<string> Validate(string xml, string xsdPath)
+        /// <summary>
+        /// Path of the XSD 1.0 edition MTConnect publishes next to each schema
+        /// (<c>MTConnectDevices_2.7_1.0.xsd</c>). It needs no preprocessing, so
+        /// its <c>xs:all</c> groups still accept their elements in any order.
+        /// </summary>
+        public static string GetXsd10SchemaPath(string version, string envelopeKind)
+        {
+            return GetSchemaPath(version, envelopeKind).Replace(".xsd", "_1.0.xsd");
+        }
+
+        public static IReadOnlyList<string> Validate(string xml, string xsdPath, bool stripXsd11Constructs = true)
         {
             var errors = new List<string>();
 
@@ -89,7 +99,8 @@ namespace MTConnect.Tests.XML.TestHelpers
             // XsdPreprocessor so the BCL XmlSchemaSet (XSD 1.0 only) can
             // compile the 1.0-compatible subset of the official MTConnect
             // XSDs (which carry XSD 1.1 constructs the BCL reader rejects).
-            var preprocessedXsd = XsdPreprocessor.StripXsd11Constructs(File.ReadAllText(xsdPath));
+            var preprocessedXsd = File.ReadAllText(xsdPath);
+            if (stripXsd11Constructs) preprocessedXsd = XsdPreprocessor.StripXsd11Constructs(preprocessedXsd);
             using (var schemaStringReader = new StringReader(preprocessedXsd))
             using (var schemaReader = XmlReader.Create(schemaStringReader, readerSettings))
             {
@@ -102,9 +113,9 @@ namespace MTConnect.Tests.XML.TestHelpers
             // elements inside an XYZDataSetType cannot validate against
             // the abstract base; with it, an envelope can tag the entry
             // <Entry xsi:type="mt:XYZEntryType" …/> and the validator
-            // accepts it.
+            // accepts it. Older schemas do not define the base type.
             var targetNamespace = ExtractTargetNamespace(preprocessedXsd);
-            if (!string.IsNullOrEmpty(targetNamespace))
+            if (!string.IsNullOrEmpty(targetNamespace) && preprocessedXsd.Contains("ThreeDimensionalEntryType"))
             {
                 var shimXsd = BuildEntryTypeShimXsd(targetNamespace);
                 using var shimStringReader = new StringReader(shimXsd);

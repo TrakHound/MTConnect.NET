@@ -138,7 +138,15 @@ namespace MTConnect.Devices.Json
                     var specifications = new List<JsonAbstractSpecification>();
                     foreach (var specification in configuration.Specifications)
                     {
-                        specifications.Add(new JsonAbstractSpecification(specification));
+                        // IProcessSpecification extends ISpecification, so it is checked first
+                        if (specification is IProcessSpecification processSpecification)
+                        {
+                            specifications.Add(new JsonProcessSpecification(processSpecification));
+                        }
+                        else
+                        {
+                            specifications.Add(new JsonSpecification(specification));
+                        }
                     }
                     Specifications = specifications;
                 }

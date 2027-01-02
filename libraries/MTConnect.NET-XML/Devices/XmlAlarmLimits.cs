@@ -66,13 +66,13 @@ namespace MTConnect.Devices.Xml
         {
             if (alarmLimits != null)
             {
-                writer.WriteStartElement("ControlLimits");
+                writer.WriteStartElement("AlarmLimits");
 
                 // Write Upper Limit
                 if (alarmLimits.UpperLimit != null)
                 {
                     writer.WriteStartElement("UpperLimit");
-                    writer.WriteString(alarmLimits.UpperLimit.ToString());
+                    writer.WriteString(XmlConvert.ToString(alarmLimits.UpperLimit.Value));
                     writer.WriteEndElement();
                 }
 
@@ -80,7 +80,7 @@ namespace MTConnect.Devices.Xml
                 if (alarmLimits.UpperWarning != null)
                 {
                     writer.WriteStartElement("UpperWarning");
-                    writer.WriteString(alarmLimits.UpperWarning.ToString());
+                    writer.WriteString(XmlConvert.ToString(alarmLimits.UpperWarning.Value));
                     writer.WriteEndElement();
                 }
 
@@ -88,7 +88,7 @@ namespace MTConnect.Devices.Xml
                 if (alarmLimits.LowerLimit != null)
                 {
                     writer.WriteStartElement("LowerLimit");
-                    writer.WriteString(alarmLimits.LowerLimit.ToString());
+                    writer.WriteString(XmlConvert.ToString(alarmLimits.LowerLimit.Value));
                     writer.WriteEndElement();
                 }
 
@@ -96,7 +96,7 @@ namespace MTConnect.Devices.Xml
                 if (alarmLimits.LowerWarning != null)
                 {
                     writer.WriteStartElement("LowerWarning");
-                    writer.WriteString(alarmLimits.LowerWarning.ToString());
+                    writer.WriteString(XmlConvert.ToString(alarmLimits.LowerWarning.Value));
                     writer.WriteEndElement();
                 }
 
