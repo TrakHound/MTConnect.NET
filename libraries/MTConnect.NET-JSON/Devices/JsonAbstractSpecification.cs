@@ -13,6 +13,7 @@ namespace MTConnect.Devices.Json
     /// strongly-typed <see cref="Specification"/> model;
     /// <see cref="JsonSpecification"/> extends it with the limit elements.
     /// </summary>
+    [JsonConverter(typeof(JsonSpecificationConverter))]
     public class JsonAbstractSpecification
     {
         /// <summary>

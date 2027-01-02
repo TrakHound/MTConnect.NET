@@ -8,11 +8,11 @@ namespace MTConnect.Devices.Json
 {
     /// <summary>
     /// JSON serialization surrogate for a <c>ProcessSpecification</c>,
-    /// extending <see cref="JsonAbstractSpecification"/> with control,
+    /// extending <see cref="JsonSpecification"/> with control,
     /// specification, and alarm limit groups. Converts to and from the
     /// strongly-typed <see cref="ProcessSpecification"/> model.
     /// </summary>
-    public class JsonProcessSpecification : JsonAbstractSpecification
+    public class JsonProcessSpecification : JsonSpecification
     {
         /// <summary>
         /// The statistical control limits (sigma bands) for the process.
@@ -71,6 +71,13 @@ namespace MTConnect.Devices.Json
             specification.CompositionIdRef = CompositionIdRef;
             specification.CoordinateSystemIdRef = CoordinateSystemIdRef;
             specification.Originator = Originator.ConvertEnum<Originator>();
+            specification.Maximum = Maximum;
+            specification.UpperLimit = UpperLimit;
+            specification.UpperWarning = UpperWarning;
+            specification.Nominal = Nominal;
+            specification.LowerLimit = LowerLimit;
+            specification.LowerWarning = LowerWarning;
+            specification.Minimum = Minimum;
 
             if (ControlLimits != null) specification.ControlLimits = ControlLimits.ToControlLimits();
             if (SpecificationLimits != null) specification.SpecificationLimits = SpecificationLimits.ToSpecificationLimits();
